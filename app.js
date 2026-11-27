@@ -113,7 +113,7 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){keepAwake();if(ctx)ctx.resume().catch(()=>{});lastFrame=Date.now()}});
 
 /* ---------- voice detection ---------- */
-let noise=0.008,pre=[],seg=null,above=0,qbuf=[],quietEnded=0;
+let noise=0.008,pre=[],seg=null,above=0;
 function downsample(x,sr){
   const r=sr/RATE,n=Math.floor(x.length/r),o=new Float32Array(n);
   for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.min(x.length,Math.floor((i+1)*r));let s=0;for(let j=a;j<b;j++)s+=x[j];o[i]=s/Math.max(1,b-a)}
@@ -124,27 +124,21 @@ function onFrame(x,sr){
   const rms=Math.sqrt(s/x.length),ms=x.length/sr*1000;
   const th=Math.min(0.04,Math.max(0.005,noise*2.8));
   ring.style.transform='scale('+Math.min(1.3,.6+rms/th*.25).toFixed(2)+')';
-  const f=downsample(x,sr),nowT=Date.now();
-  if(nowT<quietUntil){qbuf.push(f);if(qbuf.length>70)qbuf.shift();seg=null;pre=[];above=0;quietEnded=0;return}
-  if(qbuf.length&&!quietEnded)quietEnded=nowT;
+  const f=downsample(x,sr),nowT=Date.now(),talking=nowT<quietUntil;
+  /* keep listening while the tablet talks, so nobody gets cut off; the tablet's own voice is filtered out later */
   if(!seg){
     /* follow the room's background level, but only from frames that are clearly not speech */
-    if(rms<noise)noise=noise*0.8+rms*0.2;else if(rms<th)noise=Math.min(0.015,noise*0.995+rms*0.005);
+    if(!talking){if(rms<noise)noise=noise*0.8+rms*0.2;else if(rms<th)noise=Math.min(0.015,noise*0.995+rms*0.005)}
     pre.push(f);if(pre.length>4)pre.shift();
     above=rms>th?above+1:0;
-    if(above>=2){
-      let frames=pre.slice(),echo='';
-      /* someone was already talking while the tablet spoke: keep what they said during it */
-      if(qbuf.length&&nowT-quietEnded<700){frames=qbuf.concat(frames);echo=lastSaid}
-      seg={frames,voice:ms*2,sil:0,len:ms*frames.length,th,echo};pre=[];above=0;qbuf=[];
-    }else if(qbuf.length&&nowT-quietEnded>=700)qbuf=[];
+    if(above>=2){seg={frames:pre.slice(),voice:ms*2,sil:0,len:ms*pre.length,th,echo:talking?lastSaid:'',echoLang:talking?lastLang:''};pre=[];above=0}
     return;
   }
-  seg.frames.push(f);seg.len+=ms;
+  seg.frames.push(f);seg.len+=ms;if(talking&&!seg.echo){seg.echo=lastSaid;seg.echoLang=lastLang}
   if(rms>seg.th*0.6){seg.sil=0;seg.voice+=ms}else seg.sil+=ms;
   if(seg.sil>=END_SILENCE||seg.len>=MAX_SEG){
     const done=seg;seg=null;
-    if(done.voice>=MIN_VOICE){queue.push({wav:toWav(done.frames),sec:(done.len/1000).toFixed(1),echo:done.echo});if(queue.length>4)queue.splice(0,queue.length-4);pump()}
+    if(done.voice>=MIN_VOICE){queue.push({wav:toWav(done.frames),sec:(done.len/1000).toFixed(1),echo:done.echo,echoLang:done.echoLang});if(queue.length>4)queue.splice(0,queue.length-4);pump()}
   }
 }
 
@@ -172,7 +166,7 @@ function prompt(echo){
 2. Decide whether the speaker spoke Hebrew or English (if mixed, the main language) and set spoken to "he" or "en".
 3. Write what they said in natural Hebrew AND natural English: one is the faithful transcript, the other the translation. If some words were unclear, fill the gaps with the most likely meaning given the conversation. Never add notes, brackets, alternatives or questions. Use warm, simple everyday words. Hebrew endearments such as מותק, חמודי, נשמה, יקירי mean sweetie/honey/darling, not names.
 
-${echo?`\nThe start of this clip may also contain the tablet's own synthetic voice reading the previous translation: "${echo}". Ignore that voice completely and interpret only the human. If that voice is all there is, set speech=false.\n`:''}
+${echo?`\nThe start of this clip may also contain the tablet's own synthetic voice reading the previous translation: "${echo}". Ignore that voice completely and interpret only the human. If that voice is all there is, set speech=false. Never transcribe or translate that voice's words.\n`:''}
 Recent conversation:
 ${c}`;
 }
@@ -204,10 +198,11 @@ async function translate(b64,echo){
   throw last;
 }
 const words=t=>(t||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(Boolean);
-function isEcho(r){
-  if(!lastSaid)return false;const said=new Set(words(lastSaid));
-  const got=words(lastLang==='he-IL'?r.hebrew:r.english);if(got.length<2)return false;
-  return got.filter(w=>said.has(w)).length/got.length>0.7;
+function isEcho(r,echo,lang){
+  if(!echo)return false;
+  if(r.spoken!==(lang==='he-IL'?'he':'en'))return false;
+  const said=new Set(words(echo)),got=words(lang==='he-IL'?r.hebrew:r.english);if(!got.length)return true;
+  return got.filter(w=>said.has(w)).length/got.length>0.5;
 }
 async function pump(){
   if(busy)return;busy=true;
@@ -217,14 +212,14 @@ async function pump(){
     for(;;){
       try{
         const t0=Date.now();
-        const r=await translate(item.wav,item.echo);
-        if(r&&r.speech&&r.hebrew&&r.english&&isEcho(r)){log('echo dropped',item.sec+'s');break}
-        if(r&&r.speech&&r.hebrew&&r.english){
-          r.spoken=r.spoken==='en'?'en':'he';history2.push(r);if(history2.length>40)history2.shift();
+        const r=await translate(item.wav,item.echo);if(r&&!r.speech)log('no speech',item.sec+'s');
+        if(r)r.spoken=r.spoken==='en'?'en':'he';
+        if(r&&r.speech&&isEcho(r,item.echo,item.echoLang)){log('own voice ignored',item.sec+'s','|',(r.english||'').slice(0,50));break}
+        if(r&&r.speech&&r.hebrew&&r.english){history2.push(r);if(history2.length>40)history2.shift();
           log('ok',item.sec+'s',(Date.now()-t0)+'ms',r.spoken,'|',r.hebrew.slice(0,60),'|',r.english.slice(0,60));
           setNote('');
           say(r.spoken==='he'?r.english:r.hebrew,r.spoken==='he'?'en-US':'he-IL');
-        }else log('no speech',item.sec+'s');
+        }
         break;
       }catch(e){
         if(!e.status&&tries<2){tries++;log('offline, retry');await new Promise(r=>setTimeout(r,3000));continue}
