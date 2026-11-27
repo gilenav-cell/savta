@@ -10,7 +10,10 @@ const RATE=16000,END_SILENCE=900,MAX_SEG=20000,MIN_VOICE=350;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let KEY='';
 const hm=location.hash.match(/k=([\w.-]+)/);
-if(hm){KEY=hm[1];store.set('savta-key',KEY);history.replaceState(null,'',location.pathname+location.search)}
+/* iPad/iPhone keep home-screen apps' storage separate from Safari, so there the key stays in the address the icon opens */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(IOS){const l=document.querySelector('link[rel=manifest]');if(l)l.remove()}
+if(hm){KEY=hm[1];store.set('savta-key',KEY);if(!IOS)history.replaceState(null,'',location.pathname+location.search)}
 else KEY=store.get('savta-key')||'';
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/k=([\w.-]+)/);if(m){KEY=m[1];store.set('savta-key',KEY);history.replaceState(null,'',location.pathname+location.search);setMsg('')}});
 let model=MODELS.includes(store.get('savta-model'))?store.get('savta-model'):MODELS[0];
