@@ -10,78 +10,36 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fbf8f3;--ink:#141619;--soft:#5b5f66;--card:#fff;--line:#e7e0d4;--blue:#1446c8;--red:#c8321c}
-@media(prefers-color-scheme:dark){:root{--bg:#14161a;--ink:#f4f1ea;--soft:#a9adb4;--card:#1d2026;--line:#2d3139;--blue:#3d6dff;--red:#ff6a50}}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 Rubik,Arial,sans-serif;display:flex;flex-direction:column;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px)}
-header h1{margin:0;font-size:20px;font-weight:500;color:var(--soft)}
-.snd{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 18px;border-radius:26px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:500 18px Rubik,sans-serif;cursor:pointer}
-.snd svg{width:26px;height:26px}
-.snd[aria-pressed=false]{color:var(--soft)}
-.snd[aria-pressed=false] .w,.snd[aria-pressed=true] .x{display:none}
-main{flex:1;overflow-y:auto;padding:0 max(4vw,16px) 16px}
-.now{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:clamp(20px,4vw,40px);margin-top:4px}
-.who{font-size:18px;color:var(--soft);margin:0 0 10px}
-.he{font-size:clamp(38px,7vw,68px);line-height:1.2;font-weight:500;margin:0;overflow-wrap:anywhere}
-.en{font-size:clamp(26px,4.4vw,42px);line-height:1.25;margin:18px 0 0;padding-top:18px;border-top:2px solid var(--line);overflow-wrap:anywhere}
-.status{font-size:22px;color:var(--soft);text-align:center;margin:14px 0;min-height:1.4em}
-.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0 0}
-.meter i{display:block;height:100%;width:0;background:var(--blue);transition:width .08s}
-.hist{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px}
-.hist li{border-top:1px solid var(--line);padding-top:12px}
-.hist .h{font-size:24px;margin:0}
-.hist .e{font-size:20px;color:var(--soft);margin:4px 0 0}
-footer{padding:12px max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
-.go{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;min-height:104px;border:0;border-radius:30px;background:var(--blue);color:#fff;font:700 clamp(28px,4.6vw,40px)/1.15 Rubik,sans-serif;cursor:pointer;text-align:center}
-.go svg{width:1.4em;height:1.4em;flex:none}
-.go small{display:block;font-weight:400;font-size:.62em;opacity:.9}
-.go:focus-visible,.snd:focus-visible{outline:4px solid var(--red);outline-offset:4px}
-body.on .go{background:var(--card);color:var(--red);border:4px solid var(--red);min-height:96px}
-.dot{width:26px;height:26px;border-radius:50%;background:var(--red);flex:none;display:none}
-body.on .dot{display:block;animation:pulse 1.4s ease-in-out infinite}
+:root{--bg:#fbf8f3;--blue:#1446c8;--red:#c8321c;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--blue:#3d6dff;--red:#ff6a50;--card:#1d2026}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);font-family:Rubik,Arial,sans-serif;display:flex;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#go{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;border:0;border-radius:44px;background:var(--blue);color:#fff;font:700 clamp(44px,9vw,84px)/1.1 Rubik,Arial,sans-serif;cursor:pointer;text-align:center;padding:24px;touch-action:manipulation}
+#go small{display:block;font-weight:400;font-size:.5em;opacity:.9;margin-top:10px}
+#go:focus-visible{outline:6px solid var(--red);outline-offset:6px}
+.mic{width:2.2em;height:2.2em}
+.ring{display:none;width:1.6em;height:1.6em;border-radius:50%;background:var(--red);transition:transform .1s}
+body.on #go{background:var(--card);color:var(--red);box-shadow:inset 0 0 0 8px var(--red)}
 body.on .mic{display:none}
-@keyframes pulse{50%{transform:scale(.6);opacity:.5}}
-@media(prefers-reduced-motion:reduce){body.on .dot{animation:none}}
-body.idle main{display:none}
-body.idle footer{flex:1;display:flex;padding-top:4px}
-body.idle .go{flex:1;flex-direction:column;font-size:clamp(40px,8vw,72px);border-radius:40px}
-body.idle .go svg{width:2.2em;height:2.2em}
-.msg{font-size:20px;text-align:center;color:var(--red);margin:0 0 10px}
-.msg:empty{display:none}
+body.on .ring{display:block}
+#note{font-size:.36em;font-weight:400;min-height:1.2em;opacity:.85}
+#log{display:none}
+body.log{display:block;overflow:auto}
+body.log #go{display:none}
+body.log #log{display:block;white-space:pre-wrap;font:13px/1.4 monospace;color:CanvasText;direction:ltr;text-align:left}
 </style>
 </head>
-<body class="idle">
-<header>
-  <h1>מתרגם · Translator</h1>
-  <button class="snd" id="snd" aria-pressed="true" type="button">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 6 6m0-6-6 6"/></svg>
-    <span>קול · Sound</span>
-  </button>
-</header>
-<main id="main">
-  <p class="status" id="status">דברו בעברית או באנגלית · Speak Hebrew or English</p>
-  <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
-  <section class="now" id="now" hidden>
-    <p class="who" id="who"></p>
-    <p class="he" id="he" dir="rtl" lang="he"></p>
-    <p class="en" id="en" dir="ltr" lang="en"></p>
-  </section>
-  <ul class="hist" id="hist"></ul>
-</main>
-<footer>
-  <div style="width:100%;display:flex;flex-direction:column">
-    <p class="msg" id="msg" role="alert"></p>
-    <button class="go" id="go" type="button">
-      <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
-      <span class="dot"></span>
-      <span id="goTxt">לחצי כאן להתחיל<small>Tap to start</small></span>
-    </button>
-  </div>
-</footer>
-<script src="app.js"></script>
+<body>
+<button id="go" type="button">
+  <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+  <span class="ring" id="ring"></span>
+  <span id="goTxt">לחצי כאן להתחיל<small>Tap to start</small></span>
+  <span id="note"></span>
+</button>
+<pre id="log"></pre>
+<script src="app.js?v=3"></script>
 </body>
 </html>
