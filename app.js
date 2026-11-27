@@ -12,6 +12,7 @@ let KEY='';
 const hm=location.hash.match(/k=([\w.-]+)/);
 if(hm){KEY=hm[1];store.set('savta-key',KEY);history.replaceState(null,'',location.pathname+location.search)}
 else KEY=store.get('savta-key')||'';
+window.addEventListener('hashchange',()=>{const m=location.hash.match(/k=([\w.-]+)/);if(m){KEY=m[1];store.set('savta-key',KEY);history.replaceState(null,'',location.pathname+location.search);setMsg('')}});
 let model=MODELS.includes(store.get('savta-model'))?store.get('savta-model'):MODELS[0];
 
 let sound=store.get('savta-snd')!=='0';
@@ -124,7 +125,7 @@ function prompt(){
   return `You are a live interpreter at a family table. One side is an 89-year-old grandmother who speaks Hebrew; the other side speaks English. Listen to the audio clip.
 1. If it has no clear human speech meant for the conversation (silence, noise, a cough, a TV in the background, a few unclear sounds), set speech=false and leave the texts empty.
 2. Otherwise decide whether the speaker spoke Hebrew or English (if mixed, the main language) and set spoken to "he" or "en".
-3. Write what they said in natural Hebrew AND natural English: one is the faithful transcript, the other the translation. If some words were unclear, fill the gaps with the most likely meaning given the conversation. Never add notes, brackets, alternatives or questions. Use warm, simple everyday words.
+3. Write what they said in natural Hebrew AND natural English: one is the faithful transcript, the other the translation. If some words were unclear, fill the gaps with the most likely meaning given the conversation. Never add notes, brackets, alternatives or questions. Use warm, simple everyday words. Hebrew endearments such as מותק, חמודי, נשמה, יקירי mean sweetie/honey/darling, not names.
 
 Recent conversation:
 ${ctxt}`;
