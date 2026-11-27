@@ -166,7 +166,7 @@ function prompt(echo){
 2. Decide whether the speaker spoke Hebrew or English (if mixed, the main language) and set spoken to "he" or "en".
 3. Write what they said in natural Hebrew AND natural English: one is the faithful transcript, the other the translation. If some words were unclear, fill the gaps with the most likely meaning given the conversation. Never add notes, brackets, alternatives or questions. Use warm, simple everyday words. Hebrew endearments such as מותק, חמודי, נשמה, יקירי mean sweetie/honey/darling, not names.
 
-${echo?`\nThe start of this clip may also contain the tablet's own synthetic voice reading the previous translation: "${echo}". Ignore that voice completely and interpret only the human. If that voice is all there is, set speech=false. Never transcribe or translate that voice's words.\n`:''}
+${echo?`\nThe start of this clip may also contain the tablet's own synthetic voice reading the previous translation: "${echo}". Ignore only the words of that sentence. Any other words in the clip, in either language, come from a real person: transcribe and translate them as usual, even if they overlap with or sound similar to that voice. Only if that sentence is all there is, set speech=false.\n`:''}
 Recent conversation:
 ${c}`;
 }
