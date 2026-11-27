@@ -176,7 +176,7 @@ async function callModel(b64,m,echo){
     const body={contents:[{role:'user',parts:[{text:prompt(echo)},{inline_data:{mime_type:'audio/wav',data:b64}}]}],
       generationConfig:{temperature:0.2,responseMimeType:'application/json',responseSchema:SCHEMA}};
     const r=await fetch(API+m+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEY},body:JSON.stringify(body)});
-    if(!r.ok){const tx=await r.text().catch(()=>'');const e=new Error(tx.slice(0,200));e.status=r.status;throw e}
+    if(!r.ok){const tx=await r.text().catch(()=>'');const e=new Error(tx.slice(0,1500));e.status=r.status;throw e}
     const j=await r.json();
     const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
     return JSON.parse(txt);
@@ -185,16 +185,19 @@ async function callModel(b64,m,echo){
 }
 /* preferred model first; if it is busy, slow or retired, try the next */
 async function translate(b64,echo){
-  let last;
+  let last,daily=0;
   for(const m of [model,...MODELS.filter(x=>x!==model)]){
     try{const r=await callModel(b64,m,echo);if(m!==model&&last&&last.status===404){model=m;store.set('savta-model',m)}return r}
     catch(e){
       last=e;log('call',m,e.status||e.name,(e.message||'').slice(0,60));
+      if(e.status===429&&/PerDay/i.test(e.message||''))daily++;
       if(!e.status)throw e; /* offline */
       if(e.status===404||e.status===408||e.status===429||e.status>=500||(e.status===400&&/model/i.test(e.message)&&!/key/i.test(e.message)))continue;
       throw e;
     }
   }
+  /* the two everyday models are both out for the day */
+  if(last&&last.status===429&&daily>=2)last.message='PerDay '+last.message;
   throw last;
 }
 const words=t=>(t||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(Boolean);
@@ -203,6 +206,14 @@ function isEcho(r,echo,lang){
   if(r.spoken!==(lang==='he-IL'?'he':'en'))return false;
   const said=new Set(words(echo)),got=words(lang==='he-IL'?r.hebrew:r.english);if(!got.length)return true;
   return got.filter(w=>said.has(w)).length/got.length>0.5;
+}
+/* daily free limit used up: say so out loud (at most every 20 min) instead of going silent */
+let lastLimitAlert=0;
+function limitHit(){
+  setNote('נגמר להיום, יעבוד שוב מחר · Daily limit reached, works again tomorrow');
+  if(Date.now()-lastLimitAlert<20*60000)return;lastLimitAlert=Date.now();log('DAILY LIMIT REACHED');
+  say('המתרגם הגיע למגבלה היומית. הוא יעבוד שוב מחר בבוקר.','he-IL');
+  say('The translator has reached its daily limit. It will work again tomorrow morning.','en-US');
 }
 async function pump(){
   if(busy)return;busy=true;
@@ -217,15 +228,18 @@ async function pump(){
         if(r&&r.speech&&isEcho(r,item.echo,item.echoLang)){log('own voice ignored',item.sec+'s','|',(r.english||'').slice(0,50));break}
         if(r&&r.speech&&r.hebrew&&r.english){history2.push(r);if(history2.length>40)history2.shift();
           log('ok',item.sec+'s',(Date.now()-t0)+'ms',r.spoken,'|',r.hebrew.slice(0,60),'|',r.english.slice(0,60));
-          setNote('');
+          if(!/נגמר/.test(note.textContent))setNote('');
           say(r.spoken==='he'?r.english:r.hebrew,r.spoken==='he'?'en-US':'he-IL');
         }
         break;
       }catch(e){
         if(!e.status&&tries<2){tries++;log('offline, retry');await new Promise(r=>setTimeout(r,3000));continue}
+        const daily=e.status===429&&/^PerDay /.test(e.message||'');
+        if(daily){limitHit();break}
         if(e.status===429&&tries<2){tries++;await new Promise(r=>setTimeout(r,4000*tries));continue}
         log('failed',e.status||e.name,(e.message||'').slice(0,80));
-        if(e.status===400||e.status===403)setNote('בעיה במפתח, תתקשרי לגיל · Key problem, call Gil');
+        if(e.status===429){setNote('עמוס, נסו שוב בעוד דקה · Busy, try again in a minute');say('רגע, נסו שוב בעוד דקה','he-IL')}
+        else if(e.status===400||e.status===403)setNote('בעיה במפתח, תתקשרי לגיל · Key problem, call Gil');
         else if(!e.status)setNote('אין אינטרנט · No internet');
         break;
       }
