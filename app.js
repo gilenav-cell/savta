@@ -32,12 +32,13 @@ function setOn(v){on=v;document.body.classList.toggle('on',v);v?label('מקשי�
 if(!KEY)setNote('פתחו את הקישור מהמייל · Open the link from the email');
 
 /* ---------- speech out (queued, never cut off) ---------- */
-let voices=[],speakingUntil=0,quietUntil=0;
+let voices=[],speakingUntil=0,quietUntil=0,lastSaid='',lastLang='';
 const loadVoices=()=>{try{voices=speechSynthesis.getVoices()}catch(e){}};
 loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
 function pickVoice(lang){const p=lang.slice(0,2);const ok=voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').startsWith(p));return ok.find(v=>v.localService)||ok[0]||null}
 function say(text,lang){
   if(!text)return;
+  lastSaid=text;lastLang=lang;
   const est=text.length*(lang==='he-IL'?90:70)+1200;
   const begin=Math.max(Date.now(),speakingUntil);
   speakingUntil=begin+est;quietUntil=speakingUntil+400;
@@ -112,7 +113,7 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){keepAwake();if(ctx)ctx.resume().catch(()=>{});lastFrame=Date.now()}});
 
 /* ---------- voice detection ---------- */
-let noise=0.008,pre=[],seg=null,above=0;
+let noise=0.008,pre=[],seg=null,above=0,qbuf=[],quietEnded=0;
 function downsample(x,sr){
   const r=sr/RATE,n=Math.floor(x.length/r),o=new Float32Array(n);
   for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.min(x.length,Math.floor((i+1)*r));let s=0;for(let j=a;j<b;j++)s+=x[j];o[i]=s/Math.max(1,b-a)}
@@ -123,21 +124,27 @@ function onFrame(x,sr){
   const rms=Math.sqrt(s/x.length),ms=x.length/sr*1000;
   const th=Math.min(0.04,Math.max(0.005,noise*2.8));
   ring.style.transform='scale('+Math.min(1.3,.6+rms/th*.25).toFixed(2)+')';
-  if(Date.now()<quietUntil){seg=null;pre=[];above=0;return}
-  const f=downsample(x,sr);
+  const f=downsample(x,sr),nowT=Date.now();
+  if(nowT<quietUntil){qbuf.push(f);if(qbuf.length>70)qbuf.shift();seg=null;pre=[];above=0;quietEnded=0;return}
+  if(qbuf.length&&!quietEnded)quietEnded=nowT;
   if(!seg){
     /* follow the room's background level, but only from frames that are clearly not speech */
     if(rms<noise)noise=noise*0.8+rms*0.2;else if(rms<th)noise=Math.min(0.015,noise*0.995+rms*0.005);
     pre.push(f);if(pre.length>4)pre.shift();
     above=rms>th?above+1:0;
-    if(above>=2){seg={frames:pre.slice(),voice:ms*2,sil:0,len:ms*pre.length,th};pre=[];above=0}
+    if(above>=2){
+      let frames=pre.slice(),echo='';
+      /* someone was already talking while the tablet spoke: keep what they said during it */
+      if(qbuf.length&&nowT-quietEnded<700){frames=qbuf.concat(frames);echo=lastSaid}
+      seg={frames,voice:ms*2,sil:0,len:ms*frames.length,th,echo};pre=[];above=0;qbuf=[];
+    }else if(qbuf.length&&nowT-quietEnded>=700)qbuf=[];
     return;
   }
   seg.frames.push(f);seg.len+=ms;
   if(rms>seg.th*0.6){seg.sil=0;seg.voice+=ms}else seg.sil+=ms;
   if(seg.sil>=END_SILENCE||seg.len>=MAX_SEG){
     const done=seg;seg=null;
-    if(done.voice>=MIN_VOICE){queue.push({wav:toWav(done.frames),sec:(done.len/1000).toFixed(1)});if(queue.length>4)queue.splice(0,queue.length-4);pump()}
+    if(done.voice>=MIN_VOICE){queue.push({wav:toWav(done.frames),sec:(done.len/1000).toFixed(1),echo:done.echo});if(queue.length>4)queue.splice(0,queue.length-4);pump()}
   }
 }
 
@@ -158,20 +165,21 @@ function toWav(frames){
 /* ---------- translate ---------- */
 let history2=[],queue=[],busy=false,busySince=0,ctrl=null;
 const SCHEMA={type:'OBJECT',properties:{speech:{type:'BOOLEAN'},spoken:{type:'STRING',enum:['he','en']},hebrew:{type:'STRING'},english:{type:'STRING'}},required:['speech','spoken','hebrew','english']};
-function prompt(){
+function prompt(echo){
   const c=history2.slice(-6).map(h=>h.spoken==='he'?'Grandma (Hebrew): '+h.hebrew:'Family (English): '+h.english).join('\n')||'(just starting)';
   return `You are a live interpreter at a family table. One side is an 89-year-old grandmother who speaks Hebrew; the other side speaks English. Listen to the audio clip.
 1. If there is any intelligible human speech in it, even quiet, short, slurred or partial, set speech=true. Set speech=false only for pure silence, noise, coughing, or a TV/radio in the background.
 2. Decide whether the speaker spoke Hebrew or English (if mixed, the main language) and set spoken to "he" or "en".
 3. Write what they said in natural Hebrew AND natural English: one is the faithful transcript, the other the translation. If some words were unclear, fill the gaps with the most likely meaning given the conversation. Never add notes, brackets, alternatives or questions. Use warm, simple everyday words. Hebrew endearments such as מותק, חמודי, נשמה, יקירי mean sweetie/honey/darling, not names.
 
+${echo?`\nThe start of this clip may also contain the tablet's own synthetic voice reading the previous translation: "${echo}". Ignore that voice completely and interpret only the human. If that voice is all there is, set speech=false.\n`:''}
 Recent conversation:
 ${c}`;
 }
-async function callModel(b64,m){
+async function callModel(b64,m,echo){
   ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),CALL_TIMEOUT);
   try{
-    const body={contents:[{role:'user',parts:[{text:prompt()},{inline_data:{mime_type:'audio/wav',data:b64}}]}],
+    const body={contents:[{role:'user',parts:[{text:prompt(echo)},{inline_data:{mime_type:'audio/wav',data:b64}}]}],
       generationConfig:{temperature:0.2,responseMimeType:'application/json',responseSchema:SCHEMA}};
     const r=await fetch(API+m+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEY},body:JSON.stringify(body)});
     if(!r.ok){const tx=await r.text().catch(()=>'');const e=new Error(tx.slice(0,200));e.status=r.status;throw e}
@@ -182,10 +190,10 @@ async function callModel(b64,m){
   finally{clearTimeout(t)}
 }
 /* preferred model first; if it is busy, slow or retired, try the next */
-async function translate(b64){
+async function translate(b64,echo){
   let last;
   for(const m of [model,...MODELS.filter(x=>x!==model)]){
-    try{const r=await callModel(b64,m);if(m!==model&&last&&last.status===404){model=m;store.set('savta-model',m)}return r}
+    try{const r=await callModel(b64,m,echo);if(m!==model&&last&&last.status===404){model=m;store.set('savta-model',m)}return r}
     catch(e){
       last=e;log('call',m,e.status||e.name,(e.message||'').slice(0,60));
       if(!e.status)throw e; /* offline */
@@ -195,6 +203,12 @@ async function translate(b64){
   }
   throw last;
 }
+const words=t=>(t||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(Boolean);
+function isEcho(r){
+  if(!lastSaid)return false;const said=new Set(words(lastSaid));
+  const got=words(lastLang==='he-IL'?r.hebrew:r.english);if(got.length<2)return false;
+  return got.filter(w=>said.has(w)).length/got.length>0.7;
+}
 async function pump(){
   if(busy)return;busy=true;
   while(queue.length&&on){
@@ -203,7 +217,8 @@ async function pump(){
     for(;;){
       try{
         const t0=Date.now();
-        const r=await translate(item.wav);
+        const r=await translate(item.wav,item.echo);
+        if(r&&r.speech&&r.hebrew&&r.english&&isEcho(r)){log('echo dropped',item.sec+'s');break}
         if(r&&r.speech&&r.hebrew&&r.english){
           r.spoken=r.spoken==='en'?'en':'he';history2.push(r);if(history2.length>40)history2.shift();
           log('ok',item.sec+'s',(Date.now()-t0)+'ms',r.spoken,'|',r.hebrew.slice(0,60),'|',r.english.slice(0,60));
