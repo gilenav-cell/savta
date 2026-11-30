@@ -369,6 +369,7 @@ load();
 setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 window.addEventListener('online', load);
+if (/[?&]add=1/.test(location.search)) { history.replaceState(null, '', location.pathname); setTimeout(() => $('newText').focus(), 300); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
