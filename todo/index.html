@@ -73,6 +73,18 @@ select.in{flex:0 1 128px;padding:0 8px}
 .rm{height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--bad);padding:0 10px;font-size:13px;font-weight:600;cursor:pointer}.rm.armed{border-color:var(--bad)}
 .note{font-size:13px;color:var(--muted);margin:0}
 .msg{font-size:14px;color:var(--bad);margin:0}
+.ibtn.notes{border-color:var(--accent);color:var(--accent);font-weight:600}
+.nview{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.nview[hidden]{display:none}
+.nwrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.nbox{width:100%;min-height:120px;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px;font:inherit;font-size:16px;line-height:1.45;color:inherit}
+.nbox:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nlist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.nitem{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.nitem .nt{white-space:pre-wrap;overflow-wrap:anywhere}
+.nitem .nt a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.nitem .nd{font-size:12px;color:var(--muted);margin-top:4px}
+.nitem.editing{opacity:.45}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}}
 </style>
 </head>
@@ -81,6 +93,7 @@ select.in{flex:0 1 128px;padding:0 8px}
   <header>
     <div><h1>To-do</h1><div class="count" id="count">Loading…</div></div>
     <span class="spacer"></span>
+    <button class="ibtn notes" id="notesBtn" type="button">Notes</button>
     <button class="ibtn" id="catsBtn" type="button">Categories</button>
     <button class="ibtn" id="refreshBtn" type="button" aria-label="Refresh">↻</button>
   </header>
@@ -92,6 +105,25 @@ select.in{flex:0 1 128px;padding:0 8px}
     <button class="btn danger clear" id="clearBtn" type="button">Clear items done over a week ago</button>
   </details>
   <p><a class="btn ghost" id="widgetLink" hidden>Connect home-screen widget</a></p>
+</div>
+
+<div class="nview" id="notesView" hidden role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+  <div class="nwrap">
+    <header>
+      <div><h1 id="notesTitle">Notes</h1><div class="count" id="notesCount"></div></div>
+      <span class="spacer"></span>
+      <button class="ibtn" id="notesClose" type="button">Back to to-do</button>
+    </header>
+    <textarea class="nbox" id="noteText" placeholder="Jot something down… a name, number, email, anything" aria-label="Note"></textarea>
+    <div class="row">
+      <button class="btn" id="noteSave" type="button">Save note</button>
+      <button class="btn ghost" id="noteCancel" type="button" hidden>Cancel</button>
+      <span class="spacer"></span>
+      <button class="btn danger" id="noteDel" type="button" hidden>Delete</button>
+    </div>
+    <p class="msg" id="noteMsg" hidden>That didn’t save. Check your connection and try again.</p>
+    <ul class="nlist" id="noteList"></ul>
+  </div>
 </div>
 
 <div class="addbar">
@@ -139,7 +171,7 @@ select.in{flex:0 1 128px;padding:0 8px}
 <script>
 {
 const $ = (id) => document.getElementById(id);
-const state = { items: [], cats: [], gotItems: false, gotCats: false, editing: null, catEditing: null, catArmed: false, clearArmed: false, saving: 0, err: null, synced: null };
+const state = { items: [], cats: [], notes: [], noteEditing: null, noteArmed: false, gotItems: false, gotCats: false, editing: null, catEditing: null, catArmed: false, clearArmed: false, saving: 0, err: null, synced: null };
 const bool = (v) => v === true || String(v).toUpperCase() === 'TRUE';
 const parse = (payload, kind) => {
   const vals = (payload && payload.values) || [];
@@ -150,6 +182,7 @@ const parse = (payload, kind) => {
     const id = String(r[c('id')] || '').trim(); if (!id) return;
     if (bool(r[c('deleted')])) return;
     if (kind === 'items') out.push({ row: i + 2, id, text: String(r[c('text')] || ''), cat: String(r[c('category')] || ''), done: bool(r[c('done')]), done_at: String(r[c('done_at')] || ''), order: Number(r[c('order')]) || 0 });
+    else if (kind === 'notes') out.push({ row: i + 2, id, text: String(r[c('text')] || ''), created_at: String(r[c('created_at')] || ''), updated_at: String(r[c('updated_at')] || '') });
     else out.push({ row: i + 2, id, name: String(r[c('name')] || ''), order: Number(r[c('order')]) || 0, look: String(r[c('look')] || 'normal') });
   });
   return out;
@@ -205,7 +238,7 @@ const render = () => {
   const dl = $('doneList'); dl.replaceChildren(...done.slice(0, 60).map(itemEl));
   $('count').textContent = state.gotItems ? open.length + ' open' : 'Loading…';
   if (document.activeElement !== $('newCat')) fillSelect($('newCat'));
-  renderCats(); showStatus();
+  renderCats(); renderNotes(); showStatus();
 };
 const renderCats = () => {
   const ul = $('catList'); ul.replaceChildren();
@@ -235,7 +268,7 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 const API = 'https://script.google.com/macros/s/' + BRIDGE + '/exec';
 const setOp = (tab, id, fields) => ({ tab, type: 'set', id, fields });
 const apply = (d, when) => {
-  state.items = parse({ values: d.items }, 'items'); state.cats = parse({ values: d.cats }, 'cats');
+  state.items = parse({ values: d.items }, 'items'); state.cats = parse({ values: d.cats }, 'cats'); if (d.notes) state.notes = parse({ values: d.notes }, 'notes');
   state.gotItems = state.gotCats = true; state.err = null; state.synced = when || Date.now();
 };
 const cacheSave = (d) => { try { localStorage.setItem(CACHE, JSON.stringify({ d, at: Date.now() })); } catch (e) {} };
@@ -364,6 +397,86 @@ $('catAdd').addEventListener('submit', async (ev) => {
 });
 $('refreshBtn').onclick = () => load();
 
+// ---- notes ----
+const LINK = /([\w.+-]+@[\w-]+\.[\w.-]+)|((?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/g;
+const linkify = (el, text) => {
+  el.replaceChildren(); let last = 0, m;
+  LINK.lastIndex = 0;
+  while ((m = LINK.exec(text))) {
+    if (m.index > last) el.append(text.slice(last, m.index));
+    const a = document.createElement('a');
+    a.textContent = m[0];
+    a.href = m[1] ? 'mailto:' + m[1] : 'tel:' + m[0].replace(/[^\d+]/g, '');
+    a.addEventListener('click', (ev) => ev.stopPropagation());
+    el.append(a); last = m.index + m[0].length;
+  }
+  if (last < text.length) el.append(text.slice(last));
+};
+const whenText = (iso) => {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const today = new Date(); const same = d.toDateString() === today.toDateString();
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return same ? 'Today ' + t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + t;
+};
+const renderNotes = () => {
+  const ul = $('noteList'); if (!ul) return;
+  const notes = state.notes.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  $('notesCount').textContent = notes.length ? notes.length + (notes.length === 1 ? ' note' : ' notes') : 'No notes yet';
+  ul.replaceChildren(...notes.map((n) => {
+    const li = document.createElement('li'); li.className = 'nitem' + (state.noteEditing === n.id ? ' editing' : ''); li.dataset.id = n.id; li.tabIndex = 0;
+    const t = document.createElement('div'); t.className = 'nt'; linkify(t, n.text);
+    const d = document.createElement('div'); d.className = 'nd'; d.textContent = whenText(n.created_at) + (n.updated_at && n.updated_at !== n.created_at ? ' · edited' : '');
+    li.append(t, d); return li;
+  }));
+};
+const noteReset = () => {
+  state.noteEditing = null; state.noteArmed = false;
+  $('noteText').value = ''; $('noteSave').textContent = 'Save note';
+  $('noteCancel').hidden = true; $('noteDel').hidden = true; $('noteDel').textContent = 'Delete';
+  renderNotes();
+};
+const openNotes = (focus) => { $('notesView').hidden = false; document.body.style.overflow = 'hidden'; renderNotes(); if (focus) setTimeout(() => $('noteText').focus(), 150); };
+const closeNotes = () => { $('notesView').hidden = true; document.body.style.overflow = ''; noteReset(); };
+$('notesBtn').onclick = () => openNotes(true);
+$('notesClose').onclick = closeNotes;
+$('noteCancel').onclick = noteReset;
+$('noteSave').onclick = async () => {
+  const text = $('noteText').value.replace(/\s+$/, '').replace(/^\s+/, '');
+  if (!text) return;
+  const now = new Date().toISOString();
+  let ops;
+  if (state.noteEditing) {
+    const n = state.notes.find((x) => x.id === state.noteEditing); if (!n) return noteReset();
+    n.text = text; n.updated_at = now;
+    ops = [setOp('notes', n.id, { text: "'" + text, updated_at: now })];
+  } else {
+    const n = { id: uid('n'), text, created_at: now, updated_at: now };
+    state.notes.push(n);
+    ops = [{ tab: 'notes', type: 'append', values: [n.id, "'" + text, now, now, false] }];
+  }
+  noteReset(); $('noteText').focus();
+  const ok = await write(ops);
+  $('noteMsg').hidden = ok;
+  if (!ok) $('noteText').value = text;
+};
+$('noteText').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); $('noteSave').click(); } });
+$('noteList').addEventListener('click', (ev) => {
+  const li = ev.target.closest('.nitem'); if (!li) return;
+  const n = state.notes.find((x) => x.id === li.dataset.id); if (!n) return;
+  state.noteEditing = n.id; state.noteArmed = false;
+  $('noteText').value = n.text; $('noteSave').textContent = 'Save changes';
+  $('noteCancel').hidden = false; $('noteDel').hidden = false; $('noteDel').textContent = 'Delete';
+  renderNotes(); $('notesView').scrollTop = 0; $('noteText').focus();
+});
+$('noteDel').onclick = async () => {
+  const id = state.noteEditing; if (!id) return;
+  if (!state.noteArmed) { state.noteArmed = true; $('noteDel').textContent = 'Tap again to delete'; setTimeout(() => { if (state.noteArmed) { state.noteArmed = false; $('noteDel').textContent = 'Delete'; } }, 4000); return; }
+  state.notes = state.notes.filter((x) => x.id !== id); noteReset();
+  const ok = await write([setOp('notes', id, { deleted: true })]);
+  $('noteMsg').hidden = ok;
+};
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('notesView').hidden) closeNotes(); });
+
 // ---- start ----
 try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.d) apply(c.d, c.at); } catch (e) {}
 render();
@@ -371,6 +484,7 @@ load();
 setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 window.addEventListener('online', load);
+if (/[?&]note=1/.test(location.search)) { history.replaceState(null, '', location.pathname); openNotes(true); }
 if (/[?&]add=1/.test(location.search)) { history.replaceState(null, '', location.pathname); setTimeout(() => $('newText').focus(), 300); }
 if (KEY && /Android/i.test(navigator.userAgent)) { const w = $('widgetLink'); w.href = 'intent://setup?k=' + encodeURIComponent(KEY) + '#Intent;scheme=mbtodo;package=com.enav.todowidget;end'; w.hidden = false; }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -30,6 +30,17 @@
   ],
   "shortcuts": [
     {
+      "name": "New note",
+      "short_name": "Note",
+      "url": "./?note=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Add a to-do",
       "short_name": "Add",
       "url": "./?add=1",
