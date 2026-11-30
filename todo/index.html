@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>To-do</title>
+<meta name="theme-color" content="#1f4fd6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="To-do">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: calm, quick, one-thumb. A pocket checklist, not a dashboard.
+   IDEA: a clipped index card list: headings as tabs, big boxes to tick.
+   PICTURE: the list itself, starting right under a small title.
+   COLOUR and TYPE: white / near-black ground, ink text, one blue accent for ticks; Figtree.
+   LAYOUT: one column, sticky add bar at the bottom within thumb reach, sheets slide up for edits. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--panel:light-dark(#f3f4f6,#181b21);--ink:light-dark(#15171c,#eef0f3);--muted:light-dark(#6b7280,#9aa1ad);--line:light-dark(#e5e7eb,#272b33);--accent:light-dark(#1f4fd6,#7aa2ff);--onaccent:light-dark(#ffffff,#0f1115);--bad:light-dark(#c0362c,#ff8a80);--warn:light-dark(#a15c00,#f5b14c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+.count{color:var(--muted);font-size:15px;margin-top:6px}
+.spacer{flex:1}
+.ibtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;height:40px;padding:0 14px;font-size:14px;font-weight:500;cursor:pointer}
+.ibtn:focus-visible,.box:focus-visible,.txt:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{font-size:13px;color:var(--muted);min-height:18px;margin:0 0 10px}
+.status.err{color:var(--bad)}
+.status button{border:0;background:none;color:var(--accent);text-decoration:underline;padding:0;cursor:pointer;font-size:13px}
+section.grp{margin:18px 0 0}
+section.grp h2{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:0 0 4px;display:flex;justify-content:space-between}
+ul{list-style:none;margin:0;padding:0}
+.item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.box{flex:none;width:26px;height:26px;margin-top:-1px;border:2px solid var(--muted);border-radius:7px;background:transparent;cursor:pointer;position:relative;padding:0}
+.item.done .box{background:var(--accent);border-color:var(--accent)}
+.item.done .box::after{content:"";position:absolute;left:7px;top:2px;width:7px;height:13px;border:solid var(--onaccent);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.txt{flex:1;overflow-wrap:anywhere;cursor:pointer;padding-top:1px}
+.item.done .txt{text-decoration:line-through;color:var(--muted)}
+.item.pending{opacity:.55}
+.grp.bold .txt{font-weight:600}
+.grp.small .item{padding:7px 0}.grp.small .txt{font-size:14px;color:var(--muted)}.grp.small .box{width:22px;height:22px}
+.grp.small .item.done .box::after{left:6px;top:1px;width:6px;height:11px}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+details.done{margin-top:22px}
+details.done summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:500;padding:6px 0}
+.clear{margin-top:10px}
+.addbar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(env(safe-area-inset-bottom) + 10px)}
+.addbar form{max-width:640px;margin:0 auto;display:flex;gap:8px}
+.in{flex:1;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px;font-size:16px}
+select.in{flex:0 1 128px;padding:0 8px}
+.btn{height:44px;border:0;border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--onaccent)}
+.btn.ghost{background:var(--panel);color:var(--ink)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+.scrim{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.scrim[hidden]{display:none}
+.sheet{width:100%;max-width:640px;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}
+.sheet h3{margin:0;font-size:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .in{min-width:140px}
+.cats li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.cats .nm{flex:1;cursor:pointer}
+.cats .n{color:var(--muted);font-size:13px}
+.mini{width:40px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.mini:disabled{opacity:.3}
+.rm{height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--bad);padding:0 10px;font-size:13px;font-weight:600;cursor:pointer}.rm.armed{border-color:var(--bad)}
+.note{font-size:13px;color:var(--muted);margin:0}
+.msg{font-size:14px;color:var(--bad);margin:0}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>To-do</h1><div class="count" id="count">Loading…</div></div>
+    <span class="spacer"></span>
+    <button class="ibtn" id="catsBtn" type="button">Categories</button>
+    <button class="ibtn" id="refreshBtn" type="button" aria-label="Refresh">↻</button>
+  </header>
+  <p class="status" id="status"></p>
+  <div id="list"></div>
+  <details class="done" id="doneBox">
+    <summary id="doneSum">Done</summary>
+    <ul id="doneList"></ul>
+    <button class="btn danger clear" id="clearBtn" type="button">Clear items done over a week ago</button>
+  </details>
+</div>
+
+<div class="addbar">
+  <form id="addForm" autocomplete="off">
+    <input class="in" id="newText" placeholder="Add a to-do…" aria-label="New to-do" enterkeyhint="done">
+    <select class="in" id="newCat" aria-label="Category"></select>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</div>
+
+<div class="scrim" id="editScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <h3 id="editTitle">Edit to-do</h3>
+    <input class="in" id="editText" aria-label="To-do text" enterkeyhint="done">
+    <select class="in" id="editCat" aria-label="Category"></select>
+    <div class="row">
+      <button class="btn" id="editSave" type="button">Save</button>
+      <button class="btn ghost" id="editCancel" type="button">Cancel</button>
+      <span class="spacer"></span>
+      <button class="btn danger" id="editDel" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="catScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="catTitle">
+    <h3 id="catTitle">Categories</h3>
+    <ul class="cats" id="catList"></ul>
+    <div class="row" id="catEdit" hidden>
+      <input class="in" id="catName" aria-label="Category name" enterkeyhint="done">
+      <select class="in" id="catLook" aria-label="Text size"><option value="normal">Normal</option><option value="bold">Bold</option><option value="small">Small</option></select>
+      <button class="btn" id="catSave" type="button">Save</button>
+      <button class="btn danger" id="catDel" type="button">Delete</button>
+    </div>
+    <p class="msg" id="catMsg" hidden>That category still has open items. Check them off or move them first.</p>
+    <form class="row" id="catAdd" autocomplete="off">
+      <input class="in" id="catNew" placeholder="New category name" aria-label="New category name" enterkeyhint="done">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <p class="note">Tap a name to rename it or change its size. Arrows change the order. Remove deletes a category (tap twice).</p>
+    <button class="btn ghost" id="catClose" type="button">Done</button>
+  </div>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const state = { items: [], cats: [], gotItems: false, gotCats: false, editing: null, catEditing: null, catArmed: false, clearArmed: false, saving: 0, err: null, synced: null };
+const bool = (v) => v === true || String(v).toUpperCase() === 'TRUE';
+const parse = (payload, kind) => {
+  const vals = (payload && payload.values) || [];
+  const head = (vals[0] || []).map((h) => String(h).trim());
+  const c = (n) => head.indexOf(n);
+  const out = [];
+  vals.slice(1).forEach((r, i) => {
+    const id = String(r[c('id')] || '').trim(); if (!id) return;
+    if (bool(r[c('deleted')])) return;
+    if (kind === 'items') out.push({ row: i + 2, id, text: String(r[c('text')] || ''), cat: String(r[c('category')] || ''), done: bool(r[c('done')]), done_at: String(r[c('done_at')] || ''), order: Number(r[c('order')]) || 0 });
+    else out.push({ row: i + 2, id, name: String(r[c('name')] || ''), order: Number(r[c('order')]) || 0, look: String(r[c('look')] || 'normal') });
+  });
+  return out;
+};
+const cats = () => state.cats.slice().sort((a, b) => a.order - b.order);
+const txt = (s) => "'" + String(s).replace(/\s+/g, ' ').trim();
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const showStatus = () => {
+  const el = $('status');
+  el.replaceChildren();
+  el.className = 'status' + (state.err ? ' err' : '');
+  if (state.err) {
+    el.append(state.err + ' ');
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Try again'; b.onclick = () => load(); el.append(b);
+    return;
+  }
+  if (state.saving) { el.textContent = 'Saving…'; return; }
+  if (state.synced) el.textContent = 'Synced ' + new Date(state.synced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+};
+
+const itemEl = (it) => {
+  const li = document.createElement('li'); li.className = 'item' + (it.done ? ' done' : '') + (it.pending ? ' pending' : ''); li.dataset.id = it.id;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'box'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', String(it.done)); b.setAttribute('aria-label', (it.done ? 'Mark not done: ' : 'Mark done: ') + it.text);
+  const t = document.createElement('span'); t.className = 'txt'; t.tabIndex = 0; t.textContent = it.text;
+  li.append(b, t); return li;
+};
+const fillSelect = (sel, keep) => {
+  const prev = keep !== undefined ? keep : sel.value;
+  const cs = cats();
+  sel.replaceChildren(...cs.map((c) => new Option(c.name || 'Untitled', c.id)));
+  if (cs.some((c) => c.id === prev)) sel.value = prev;
+  else { const d = cs.find((c) => /^to.?do$/i.test(c.name)) || cs[0]; if (d) sel.value = d.id; }
+};
+const render = () => {
+  const list = $('list'); list.replaceChildren();
+  const cs = cats(), ids = new Set(cs.map((c) => c.id));
+  const open = state.items.filter((i) => !i.done).sort((a, b) => a.order - b.order);
+  const groups = cs.map((c) => ({ c, rows: open.filter((i) => i.cat === c.id) }));
+  const strays = open.filter((i) => !ids.has(i.cat));
+  if (strays.length) groups.push({ c: { name: 'No category', look: 'normal' }, rows: strays });
+  for (const g of groups) {
+    const sec = document.createElement('section'); sec.className = 'grp ' + (g.c.look || 'normal');
+    const h = document.createElement('h2'); const n = document.createElement('span'); n.textContent = g.c.name || 'Untitled'; const k = document.createElement('span'); k.textContent = g.rows.length || ''; h.append(n, k);
+    const ul = document.createElement('ul');
+    if (!g.rows.length) { const e = document.createElement('li'); e.className = 'empty'; e.textContent = 'Nothing here.'; ul.appendChild(e); }
+    g.rows.forEach((i) => ul.appendChild(itemEl(i)));
+    sec.append(h, ul); list.appendChild(sec);
+  }
+  if (state.gotItems && state.gotCats && !cs.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No categories yet. Tap Categories to add one.'; list.appendChild(p); }
+  const done = state.items.filter((i) => i.done).sort((a, b) => b.done_at.localeCompare(a.done_at));
+  $('doneSum').textContent = 'Done · ' + done.length;
+  const dl = $('doneList'); dl.replaceChildren(...done.slice(0, 60).map(itemEl));
+  $('count').textContent = state.gotItems ? open.length + ' open' : 'Loading…';
+  if (document.activeElement !== $('newCat')) fillSelect($('newCat'));
+  renderCats(); showStatus();
+};
+const renderCats = () => {
+  const ul = $('catList'); ul.replaceChildren();
+  const cs = cats(), open = state.items.filter((i) => !i.done);
+  cs.forEach((c, i) => {
+    const li = document.createElement('li'); li.dataset.id = c.id;
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'mini'; up.dataset.act = 'up'; up.textContent = '↑'; up.disabled = i === 0; up.setAttribute('aria-label', 'Move ' + c.name + ' up');
+    const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'mini'; dn.dataset.act = 'down'; dn.textContent = '↓'; dn.disabled = i === cs.length - 1; dn.setAttribute('aria-label', 'Move ' + c.name + ' down');
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.dataset.act = 'edit'; nm.tabIndex = 0; nm.textContent = c.name || 'Untitled';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = open.filter((x) => x.cat === c.id).length + ' open';
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'rm'; rm.dataset.act = 'remove'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + c.name);
+    li.append(up, dn, nm, n, rm); ul.appendChild(li);
+  });
+};
+
+// ---- data: talks to the To-do sheet through your Apps Script bridge ----
+// The setup link carries #k=<private key>&u=<bridge id>; both are kept on this phone only.
+const KEY_STORE = 'todoKey', URL_STORE = 'todoApi', CACHE = 'todoCache';
+const fromHash = (name, store) => {
+  const m = new RegExp('[#&]' + name + '=([^&]+)').exec(location.hash || '');
+  if (m) { try { localStorage.setItem(store, decodeURIComponent(m[1])); } catch (e) {} }
+  try { return localStorage.getItem(store) || ''; } catch (e) { return ''; }
+};
+const KEY = fromHash('k', KEY_STORE);
+const BRIDGE = fromHash('u', URL_STORE);
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+const API = 'https://script.google.com/macros/s/' + BRIDGE + '/exec';
+const setOp = (tab, id, fields) => ({ tab, type: 'set', id, fields });
+const apply = (d, when) => {
+  state.items = parse({ values: d.items }, 'items'); state.cats = parse({ values: d.cats }, 'cats');
+  state.gotItems = state.gotCats = true; state.err = null; state.synced = when || Date.now();
+};
+const cacheSave = (d) => { try { localStorage.setItem(CACHE, JSON.stringify({ d, at: Date.now() })); } catch (e) {} };
+let loading = false;
+const load = async () => {
+  if (!KEY || !BRIDGE) { state.err = 'This app is missing its private key. Open it once from the setup link.'; render(); return; }
+  if (loading || state.saving) return; loading = true;
+  try {
+    const r = await fetch(API + '?k=' + encodeURIComponent(KEY) + '&t=' + Date.now(), { cache: 'no-store' });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error === 'bad key' ? 'The private key doesn’t match. Open the app from the setup link again.' : d.error);
+    if (!state.saving) { apply(d); cacheSave(d); }
+  } catch (e) { state.err = navigator.onLine === false ? 'You’re offline. Showing your last list.' : (e.message && !/fetch|network|JSON/i.test(e.message) ? e.message : 'Couldn’t reach your sheet.'); }
+  loading = false; render();
+};
+const queue = [];
+let flushing = false;
+const write = (ops) => new Promise((res) => { queue.push({ ops, res }); flush(); });
+const flush = async () => {
+  if (flushing || !queue.length) return; flushing = true;
+  while (queue.length) {
+    const batch = queue.splice(0, queue.length);
+    state.saving++; showStatus();
+    let ok = true;
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: KEY, ops: batch.flatMap((b) => b.ops) }) });
+      const d = await r.json();
+      if (d.error) throw new Error(d.error);
+      state.saving--;
+      if (!queue.length) { apply(d); cacheSave(d); }
+    } catch (e) { ok = false; state.saving--; state.err = 'That didn’t save. Check your connection and try again.'; }
+    batch.forEach((b) => b.res(ok));
+    render();
+  }
+  flushing = false;
+};
+
+// ---- items ----
+const byId = (id) => state.items.find((i) => i.id === id);
+document.addEventListener('click', (ev) => {
+  const li = ev.target.closest('.item'); if (!li) return;
+  const it = byId(li.dataset.id); if (!it) return;
+  if (ev.target.closest('.box')) {
+    if (!it.row) return;
+    it.done = !it.done; it.done_at = it.done ? new Date().toISOString() : ''; it.pending = true; render();
+    write([setOp('items', it.id, { done: it.done, done_at: it.done_at })]).then(() => { it.pending = false; render(); });
+  } else if (ev.target.closest('.txt')) openEdit(it);
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.classList && ev.target.classList.contains('txt')) { const it = byId(ev.target.closest('.item').dataset.id); if (it) openEdit(it); } if (ev.key === 'Escape') { closeEdit(); closeCats(); } });
+const openEdit = (it) => { if (!it.row) return; state.editing = it.id; $('editText').value = it.text; fillSelect($('editCat'), it.cat); $('editScrim').hidden = false; $('editText').focus(); };
+const closeEdit = () => { state.editing = null; $('editScrim').hidden = true; };
+const saveEdit = async () => {
+  const it = byId(state.editing); if (!it) return closeEdit();
+  const text = $('editText').value.trim(), cat = $('editCat').value; if (!text || !cat) return;
+  const f = { text: txt(text), category: cat };
+  if (cat !== it.cat) { it.order = Date.now(); f.order = it.order; }
+  const calls = [setOp('items', it.id, f)];
+  it.text = text; it.cat = cat; closeEdit(); render();
+  await write(calls);
+};
+$('editSave').onclick = saveEdit; $('editCancel').onclick = closeEdit;
+$('editText').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveEdit(); } });
+$('editScrim').addEventListener('click', (ev) => { if (ev.target === $('editScrim')) closeEdit(); });
+$('editDel').onclick = async () => { const it = byId(state.editing); if (!it) return; state.items = state.items.filter((i) => i !== it); closeEdit(); render(); await write([setOp('items', it.id, { deleted: true })]); };
+$('addForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const text = $('newText').value.trim(), cat = $('newCat').value; if (!text || !cat) return;
+  const it = { id: uid('t'), text, cat, done: false, done_at: '', order: Date.now(), pending: true, row: 0 };
+  state.items.push(it); $('newText').value = ''; render(); $('newText').focus();
+  await write([{ tab: 'items', type: 'append', values: [it.id, txt(text), cat, false, '', new Date().toISOString(), it.order, false] }]);
+});
+$('clearBtn').onclick = async () => {
+  const cutoff = new Date(Date.now() - 7 * 864e5).toISOString();
+  const old = state.items.filter((i) => i.done && i.done_at && i.done_at < cutoff && i.row);
+  if (!old.length) { $('clearBtn').textContent = 'Nothing done over a week ago'; setTimeout(() => { $('clearBtn').textContent = 'Clear items done over a week ago'; }, 2500); return; }
+  if (!state.clearArmed) { state.clearArmed = true; $('clearBtn').textContent = 'Tap again to delete ' + old.length; setTimeout(() => { state.clearArmed = false; $('clearBtn').textContent = 'Clear items done over a week ago'; }, 4000); return; }
+  state.clearArmed = false; $('clearBtn').textContent = 'Clear items done over a week ago';
+  state.items = state.items.filter((i) => !old.includes(i)); render();
+  await write(old.map((i) => setOp('items', i.id, { deleted: true })));
+};
+
+// ---- categories ----
+const openCats = () => { $('catScrim').hidden = false; renderCats(); };
+const closeCats = () => { $('catScrim').hidden = true; $('catEdit').hidden = true; $('catMsg').hidden = true; state.catEditing = null; state.catArmed = false; $('catDel').textContent = 'Delete'; };
+$('catsBtn').onclick = openCats; $('catClose').onclick = closeCats;
+$('catScrim').addEventListener('click', (ev) => { if (ev.target === $('catScrim')) closeCats(); });
+$('catList').addEventListener('click', async (ev) => {
+  const t = ev.target.closest('[data-act]'); if (!t) return;
+  const cs = cats(), i = cs.findIndex((c) => c.id === t.closest('li').dataset.id); if (i < 0) return;
+  if (t.dataset.act === 'edit') { state.catEditing = cs[i].id; state.catArmed = false; $('catDel').textContent = 'Delete'; $('catName').value = cs[i].name; $('catLook').value = cs[i].look || 'normal'; $('catEdit').hidden = false; $('catMsg').hidden = true; $('catName').focus(); return; }
+  if (t.dataset.act === 'remove') {
+    const c = cs[i];
+    if (state.items.some((x) => x.cat === c.id && !x.done)) { $('catMsg').hidden = false; return; }
+    $('catMsg').hidden = true;
+    if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Remove?'; setTimeout(() => { t.classList.remove('armed'); t.textContent = 'Remove'; }, 4000); return; }
+    state.cats = state.cats.filter((x) => x !== c); render();
+    await write([setOp('cats', c.id, { deleted: true })]);
+    return;
+  }
+  const j = t.dataset.act === 'up' ? i - 1 : i + 1; if (j < 0 || j >= cs.length) return;
+  const a = cs[i], b = cs[j]; let oa = a.order, ob = b.order; if (oa === ob) ob = oa + (j > i ? 1 : -1);
+  a.order = ob; b.order = oa; render();
+  await write([setOp('cats', a.id, { order: a.order }), setOp('cats', b.id, { order: b.order })]);
+});
+const catById = (id) => state.cats.find((c) => c.id === id);
+$('catSave').onclick = async () => {
+  const c = catById(state.catEditing); const name = $('catName').value.trim(); if (!c || !name) return;
+  c.name = name; c.look = $('catLook').value; $('catEdit').hidden = true; state.catEditing = null; render();
+  await write([setOp('cats', c.id, { name: txt(name), look: c.look })]);
+};
+$('catName').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $('catSave').click(); } });
+$('catDel').onclick = async () => {
+  const c = catById(state.catEditing); if (!c) return;
+  if (state.items.some((i) => i.cat === c.id && !i.done)) { $('catMsg').hidden = false; return; }
+  if (!state.catArmed) { state.catArmed = true; $('catDel').textContent = 'Tap again to delete'; setTimeout(() => { state.catArmed = false; $('catDel').textContent = 'Delete'; }, 4000); return; }
+  state.cats = state.cats.filter((x) => x !== c); $('catEdit').hidden = true; state.catEditing = null; state.catArmed = false; $('catDel').textContent = 'Delete'; render();
+  await write([setOp('cats', c.id, { deleted: true })]);
+};
+$('catAdd').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const name = $('catNew').value.trim(); if (!name) return;
+  const order = cats().reduce((m, c) => Math.max(m, c.order), 0) + 1;
+  const c = { id: uid('c'), name, order, look: 'normal', row: 0 };
+  state.cats.push(c); $('catNew').value = ''; render();
+  await write([{ tab: 'cats', type: 'append', values: [c.id, txt(name), order, 'normal', false] }]);
+});
+$('refreshBtn').onclick = () => load();
+
+// ---- start ----
+try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.d) apply(c.d, c.at); } catch (e) {}
+render();
+load();
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+window.addEventListener('online', load);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
