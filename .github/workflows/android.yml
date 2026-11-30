@@ -16,7 +16,8 @@ jobs:
         with: { gradle-version: '8.9' }
       - run: gradle -p android assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk todo-widget.apk
+      - run: echo "$GITHUB_RUN_NUMBER" > version.txt
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete todo-widget -y --cleanup-tag || true
-          gh release create todo-widget todo-widget.apk --title "To-do widget" --notes "Android home-screen widget for the Morning Board to-do list." --latest=false
+          gh release create todo-widget todo-widget.apk version.txt --title "To-do widget" --notes "Android home-screen widget for the Morning Board to-do list." --latest=false

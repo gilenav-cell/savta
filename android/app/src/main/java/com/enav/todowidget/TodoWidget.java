@@ -24,6 +24,7 @@ public class TodoWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        Updater.schedule(c);
         for (int id : ids) draw(c, m, id);
         m.notifyAppWidgetViewDataChanged(ids, R.id.list);
     }

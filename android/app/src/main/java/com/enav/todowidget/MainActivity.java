@@ -62,11 +62,21 @@ public class MainActivity extends Activity {
         TextView ver = new TextView(this);
         ver.setTextSize(12);
         ver.setPadding(0, pad, 0, 0);
-        try { ver.setText("Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
-        root.addView(save); root.addView(status); root.addView(open); root.addView(ver);
+        try { ver.setText("Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName + " · updates itself"); } catch (Exception ignored) {}
+        Button upd = new Button(this);
+        upd.setText("Check for updates");
+        upd.setOnClickListener(v -> { ver.setText("Checking…"); new Thread(() -> { String r = Updater.check(this); runOnUiThread(() -> ver.setText(r)); }).start(); });
+        root.addView(save); root.addView(status); root.addView(open); root.addView(ver); root.addView(upd);
         setContentView(root);
         fromLink(getIntent());
+        Updater.schedule(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
     }
+
+    static volatile boolean visible = false;
+    @Override protected void onResume() { super.onResume(); visible = true; }
+    @Override protected void onPause() { super.onPause(); visible = false; }
 
     @Override
     protected void onNewIntent(Intent i) { super.onNewIntent(i); fromLink(i); }
