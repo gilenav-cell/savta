@@ -1,0 +1,69 @@
+package com.enav.todowidget;
+
+import android.app.Activity;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** One-time setup: paste the private to-do link so the widget can reach your sheet. */
+public class MainActivity extends Activity {
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, getResources().getDisplayMetrics());
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad * 2, pad, pad);
+
+        TextView h = new TextView(this);
+        h.setText("To-do widget");
+        h.setTextSize(26);
+        TextView p = new TextView(this);
+        p.setText("Paste your private to-do link (the one Claude gave you) and tap Save. Then long-press your home screen → Widgets → To-do.");
+        p.setTextSize(15);
+        p.setPadding(0, pad / 2, 0, pad / 2);
+
+        EditText link = new EditText(this);
+        link.setHint("https://gilenav-cell.github.io/savta/todo/#k=…");
+        link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).getText();
+                if (t != null && t.toString().contains("k=") && t.toString().contains("u=")) link.setText(t);
+            }
+        } catch (Exception ignored) {}
+
+        Button save = new Button(this);
+        save.setText("Save");
+        status = new TextView(this);
+        status.setTextSize(15);
+        status.setPadding(0, pad / 2, 0, pad / 2);
+        status.setText(Store.ready(this) ? "Set up. Your widget is connected." : "Not set up yet.");
+        save.setOnClickListener(v -> {
+            if (Store.saveLink(this, link.getText().toString())) {
+                status.setText("Saved. Add the widget: long-press your home screen → Widgets → To-do.");
+                TodoWidget.refreshAll(this);
+            } else status.setText("That link is missing its key. Copy the whole link and paste it again.");
+        });
+
+        Button open = new Button(this);
+        open.setText("Open to-do full screen");
+        open.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Store.APP_URL))));
+
+        root.addView(h); root.addView(p);
+        root.addView(link, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(save); root.addView(status); root.addView(open);
+        setContentView(root);
+    }
+}
