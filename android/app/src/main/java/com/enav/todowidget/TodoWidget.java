@@ -57,12 +57,13 @@ public class TodoWidget extends AppWidgetProvider {
         rv.setEmptyView(R.id.list, R.id.empty);
         rv.setTextViewText(R.id.empty, Store.ready(c) ? "All clear" : "Open the \"To-do widget\" app once to finish setup");
 
-        Intent t = new Intent(c, TodoWidget.class).setAction(ACTION_TOGGLE);
-        rv.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, id, t,
+        Intent t = new Intent(c, ToggleActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        rv.setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(c, 100 + id, t,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
 
         rv.setOnClickPendingIntent(R.id.open, openApp(c, "", 1));
-        rv.setOnClickPendingIntent(R.id.add, openApp(c, "?add=1", 2));
+        Intent add = new Intent(c, EditActivity.class).putExtra(EditActivity.EXTRA_MODE, EditActivity.MODE_ADD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        rv.setOnClickPendingIntent(R.id.add, PendingIntent.getActivity(c, 2, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         Intent r = new Intent(c, TodoWidget.class).setAction(ACTION_REFRESH);
         rv.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(c, 3, r,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

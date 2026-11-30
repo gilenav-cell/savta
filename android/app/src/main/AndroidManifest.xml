@@ -14,6 +14,10 @@
                 <data android:scheme="mbtodo" android:host="setup" />
             </intent-filter>
         </activity>
+        <activity android:name=".EditActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:windowSoftInputMode="stateVisible|adjustResize" />
+        <activity android:name=".ToggleActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".TodoWidget" android:exported="true" android:label="To-do">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

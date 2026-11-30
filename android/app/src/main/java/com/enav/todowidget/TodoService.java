@@ -19,8 +19,8 @@ public class TodoService extends RemoteViewsService {
     public RemoteViewsFactory onGetViewFactory(Intent intent) { return new Factory(getApplicationContext()); }
 
     static final class Row {
-        final boolean section; final String text; final String id;
-        Row(boolean section, String text, String id) { this.section = section; this.text = text; this.id = id; }
+        final boolean section; final String text; final String id; final String cat;
+        Row(boolean section, String text, String id, String cat) { this.section = section; this.text = text; this.id = id; this.cat = cat; }
     }
 
     static final class Factory implements RemoteViewsFactory {
@@ -87,8 +87,8 @@ public class TodoService extends RemoteViewsService {
                 List<String[]> list = byCat.get(cat[0]);
                 if (list == null || list.isEmpty()) continue;
                 list.sort(Comparator.comparingDouble(a -> num(a[2])));
-                out.add(new Row(true, cat[1].isEmpty() ? "Untitled" : cat[1], null));
-                for (String[] it : list) out.add(new Row(false, it[1], it[0]));
+                out.add(new Row(true, cat[1].isEmpty() ? "Untitled" : cat[1], null, null));
+                for (String[] it : list) out.add(new Row(false, it[1], it[0], cat[0]));
             }
             rows = out;
             TodoWidget.showCount(c, note != null ? note : open + " open · tap to open full screen");
@@ -107,8 +107,10 @@ public class TodoService extends RemoteViewsService {
             }
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item);
             v.setTextViewText(R.id.text, r.text);
-            Intent fill = new Intent().putExtra(TodoWidget.EXTRA_ID, r.id);
-            v.setOnClickFillInIntent(R.id.row, fill);
+            // Box ticks it off; the words open the small editor over the home screen.
+            v.setOnClickFillInIntent(R.id.box, new Intent().putExtra(TodoWidget.EXTRA_ID, r.id).putExtra(EditActivity.EXTRA_MODE, EditActivity.MODE_TOGGLE));
+            v.setOnClickFillInIntent(R.id.text, new Intent().putExtra(TodoWidget.EXTRA_ID, r.id).putExtra(EditActivity.EXTRA_MODE, EditActivity.MODE_EDIT)
+                    .putExtra(EditActivity.EXTRA_TEXT, r.text).putExtra(EditActivity.EXTRA_CAT, r.cat));
             return v;
         }
 
