@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
                 CharSequence t = cm.getPrimaryClip().getItemAt(0).getText();
-                if (t != null && t.toString().contains("k=") && t.toString().contains("u=")) link.setText(t);
+                if (t != null && t.toString().contains("k=")) link.setText(t);
             }
         } catch (Exception ignored) {}
 
@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
             if (Store.saveLink(this, link.getText().toString())) {
                 status.setText("Saved. Add the widget: long-press your home screen → Widgets → To-do.");
                 TodoWidget.refreshAll(this);
-            } else status.setText("That link is missing its key. Copy the whole link and paste it again.");
+            } else status.setText("Couldn't find the key in that. Paste the whole link from Claude.");
         });
 
         Button open = new Button(this);

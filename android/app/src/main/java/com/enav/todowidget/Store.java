@@ -30,12 +30,17 @@ final class Store {
     static String bridge(Context c) { return prefs(c).getString("u", ""); }
     static boolean ready(Context c) { return !key(c).isEmpty() && !bridge(c).isEmpty(); }
 
-    /** Reads k= and u= out of the setup link. Returns false if either is missing. */
+    /** Your Apps Script bridge. Not secret on its own; the key is what unlocks it. */
+    static final String DEFAULT_BRIDGE = "AKfycbzFZUD-AxfgTe1Oa-ha-1EPLibBD4cdNbtA8CR_0qTWRBFMSe_fXuvCJLsImb2QDbAMig";
+
+    /** Accepts the setup link in any form (or just the key). Returns false if no key is found. */
     static boolean saveLink(Context c, String link) {
-        Matcher k = Pattern.compile("[#&?]k=([^&\\s]+)").matcher(link);
-        Matcher u = Pattern.compile("[#&?]u=([^&\\s]+)").matcher(link);
-        if (!k.find() || !u.find()) return false;
-        prefs(c).edit().putString("k", k.group(1)).putString("u", u.group(1)).apply();
+        String s = link == null ? "" : link.trim();
+        Matcher k = Pattern.compile("k(?:=|%3D)([A-Za-z0-9_-]{20,})").matcher(s);
+        Matcher u = Pattern.compile("(AKfy[A-Za-z0-9_-]{20,})").matcher(s);
+        String key = k.find() ? k.group(1) : (s.matches("[A-Za-z0-9_-]{20,40}") ? s : null);
+        if (key == null) return false;
+        prefs(c).edit().putString("k", key).putString("u", u.find() ? u.group(1) : DEFAULT_BRIDGE).apply();
         return true;
     }
 
