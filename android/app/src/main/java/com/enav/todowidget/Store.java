@@ -26,8 +26,10 @@ final class Store {
     static final Set<String> pending = Collections.synchronizedSet(new HashSet<>());
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("todo", Context.MODE_PRIVATE); }
-    static String key(Context c) { return prefs(c).getString("k", ""); }
-    static String bridge(Context c) { return prefs(c).getString("u", ""); }
+    /** Built in at Gil's request so the widget needs no setup. */
+    static final String DEFAULT_KEY = "29u7N3mQmFOmAE8vy5PEYtlC49vKAgM5";
+    static String key(Context c) { String k = prefs(c).getString("k", ""); return k.isEmpty() ? DEFAULT_KEY : k; }
+    static String bridge(Context c) { String u = prefs(c).getString("u", ""); return u.isEmpty() ? DEFAULT_BRIDGE : u; }
     static boolean ready(Context c) { return !key(c).isEmpty() && !bridge(c).isEmpty(); }
 
     /** Your Apps Script bridge. Not secret on its own; the key is what unlocks it. */

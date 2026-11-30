@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
         h.setText("To-do widget");
         h.setTextSize(26);
         TextView p = new TextView(this);
-        p.setText("Paste your private to-do link (the one Claude gave you) and tap Save. Then long-press your home screen → Widgets → To-do.");
+        p.setText("Already connected. Long-press your home screen → Widgets → To-do and drag it out.");
         p.setTextSize(15);
         p.setPadding(0, pad / 2, 0, pad / 2);
 
