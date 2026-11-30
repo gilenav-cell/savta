@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** One-time setup: paste the private to-do link so the widget can reach your sheet. */
 public class MainActivity extends Activity {
@@ -50,12 +51,7 @@ public class MainActivity extends Activity {
         status.setTextSize(15);
         status.setPadding(0, pad / 2, 0, pad / 2);
         status.setText(Store.ready(this) ? "Set up. Your widget is connected." : "Not set up yet.");
-        save.setOnClickListener(v -> {
-            if (Store.saveLink(this, link.getText().toString())) {
-                status.setText("Saved. Add the widget: long-press your home screen → Widgets → To-do.");
-                TodoWidget.refreshAll(this);
-            } else status.setText("Couldn't find the key in that. Paste the whole link from Claude.");
-        });
+        save.setOnClickListener(v -> connect(link.getText().toString()));
 
         Button open = new Button(this);
         open.setText("Open to-do full screen");
@@ -63,7 +59,31 @@ public class MainActivity extends Activity {
 
         root.addView(h); root.addView(p);
         root.addView(link, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(save); root.addView(status); root.addView(open);
+        TextView ver = new TextView(this);
+        ver.setTextSize(12);
+        ver.setPadding(0, pad, 0, 0);
+        try { ver.setText("Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
+        root.addView(save); root.addView(status); root.addView(open); root.addView(ver);
         setContentView(root);
+        fromLink(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); fromLink(i); }
+
+    /** The "Connect widget" button in the To-do app opens mbtodo://setup?k=… here. */
+    private void fromLink(Intent i) {
+        if (i != null && i.getData() != null && "mbtodo".equals(i.getData().getScheme())) connect(i.getData().toString());
+    }
+
+    private void connect(String text) {
+        if (Store.saveLink(this, text)) {
+            status.setText("Connected. Now add the widget: long-press your home screen → Widgets → To-do.");
+            Toast.makeText(this, "Widget connected", Toast.LENGTH_LONG).show();
+            TodoWidget.refreshAll(this);
+        } else {
+            status.setText("Couldn't find the key in that. Paste the whole link from Claude.");
+            Toast.makeText(this, "No key found", Toast.LENGTH_LONG).show();
+        }
     }
 }

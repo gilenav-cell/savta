@@ -59,7 +59,8 @@ select.in{flex:0 1 128px;padding:0 8px}
 .btn.ghost{background:var(--panel);color:var(--ink)}
 .btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
 .scrim{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:flex;align-items:flex-end;justify-content:center;z-index:10}
-.scrim[hidden]{display:none}
+.scrim[hidden]{display:none!important}
+#widgetLink{display:inline-flex;align-items:center;text-decoration:none;margin-top:14px}#widgetLink[hidden]{display:none}
 .sheet{width:100%;max-width:640px;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}
 .sheet h3{margin:0;font-size:18px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -90,6 +91,7 @@ select.in{flex:0 1 128px;padding:0 8px}
     <ul id="doneList"></ul>
     <button class="btn danger clear" id="clearBtn" type="button">Clear items done over a week ago</button>
   </details>
+  <p><a class="btn ghost" id="widgetLink" hidden>Connect home-screen widget</a></p>
 </div>
 
 <div class="addbar">
@@ -370,6 +372,7 @@ setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 window.addEventListener('online', load);
 if (/[?&]add=1/.test(location.search)) { history.replaceState(null, '', location.pathname); setTimeout(() => $('newText').focus(), 300); }
+if (KEY && /Android/i.test(navigator.userAgent)) { const w = $('widgetLink'); w.href = 'intent://setup?k=' + encodeURIComponent(KEY) + '#Intent;scheme=mbtodo;package=com.enav.todowidget;end'; w.hidden = false; }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
