@@ -129,7 +129,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <ol class="rules">
     <li><span>Everyone picks the same mode and round number, then hits start. <em>Same number, same 8 questions.</em></span></li>
     <li><span>You get 25 seconds per question. <em>A wrong guess costs time, not points, so keep typing.</em></span></li>
-    <li><span>Compare scores at the end, then tap Next round for a fresh set.</span></li>
+    <li><span>Compare scores at the end, then tap Next round. A whole new set of rounds arrives every day.</span></li>
   </ol>
   <button type="button" class="ghost" id="open-scores">Open scorekeeper</button>
   <p class="fine">Small typos are forgiven. Country figures are GeoNames estimates from about 2018, and state figures are from the 2020 Census.</p>
@@ -258,7 +258,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <section id="live" class="live" hidden>
     <h3 class="h3">This round <small id="live-status"></small></h3>
     <ol class="board" id="board-round"></ol>
-    <h3 class="h3">Running totals</h3>
+    <h3 class="h3">Today&rsquo;s totals</h3>
     <ol class="board" id="board-total"></ol>
   </section>
   <div class="actions">
@@ -311,8 +311,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 </section>
 
 </main>
-<script src="data.js?v=7"></script>
-<script src="engine.js?v=7"></script>
+<script src="data.js?v=8"></script>
+<script src="engine.js?v=8"></script>
 <script>
 (function () {
   'use strict';
@@ -325,8 +325,23 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   var TIME = { q: window.GILLION_QTIME || 25000, reveal: FAST ? 30 : 3200, count: FAST ? 15 : 700 };
   var KEY = 'gillion.v1';
   var MODE_NAME = { r: 'Rare', c: 'Closest' };
-  var SET = 100;   // question set tag: keys for this set are r-101, c-101, ... so scores from the first set stay in the running totals
-  var S = { mode: 'r', round: 1, played: {}, players: [], set: SET };
+  // Which day's set is this? Whole days since the first set, rolling over at 4am Eastern so a late-night session stays on one set.
+  function today() {
+    if (window.GILLION_DAY != null) return Math.max(0, window.GILLION_DAY | 0);
+    var e = String(D.epoch || '2026-12-26').split('-'), p = {};
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hour12: false })
+        .formatToParts(new Date()).forEach(function (x) { p[x.type] = parseInt(x.value, 10); });
+    } catch (err) {}
+    if (!(p.year > 2000 && p.month && p.day && p.hour >= 0)) { var u = new Date(Date.now() - 5 * 3600e3); p = { year: u.getUTCFullYear(), month: u.getUTCMonth() + 1, day: u.getUTCDate(), hour: u.getUTCHours() }; }
+    return Math.max(0, Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(+e[0], e[1] - 1, +e[2])) / 864e5) - ((p.hour % 24) < 4 ? 1 : 0));
+  }
+  function dayLabel(d) {
+    var e = String(D.epoch || '2026-12-26').split('-');
+    try { return new Date(Date.UTC(+e[0], e[1] - 1, +e[2] + d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (err) { return 'Today'; }
+  }
+  var DAY = today();
+  var S = { mode: 'r', round: 1, played: {}, players: [], day: DAY };
   var game = null, backTo = 'home';
   var GKEY = 'gillion.game';
   // Keeps a round alive across a page reload (for example when the game is updated mid-round).
@@ -358,7 +373,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     try {
       var o = JSON.parse(localStorage.getItem(KEY)) || {};
       if (o.mode === 'c' || o.mode === 'r') S.mode = o.mode;
-      if (o.round > 0 && o.set === SET) S.round = Math.floor(o.round);
+      if (o.round > 0 && o.day === DAY) S.round = Math.floor(o.round);
       if (o.played && typeof o.played === 'object') S.played = o.played;
       if (Array.isArray(o.players)) S.players = o.players.filter(function (p) { return p && typeof p.n === 'string' && p.s && typeof p.s === 'object'; });
     } catch (e) {}
@@ -368,8 +383,11 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function show(screen) { document.body.dataset.screen = screen; window.scrollTo(0, 0); }
   function heat(pts) { return pts >= 100 ? 'top' : (pts > 0 ? 'mid' : 'zero'); }
-  function roundKey() { return S.mode + '-' + (SET + S.round); }
-  function roundCount(m) { return E.round(m, 1).count; }
+  // A round's key is unique forever: r-1001 is Rare round 1 of day 0, c-1203 is Closest round 3 of day 2.
+  function keyFor(m, r) { return m + '-' + (1000 + DAY * 100 + r); }
+  function roundKey() { return keyFor(S.mode, S.round); }
+  function isToday(k) { var n = +String(k).slice(2) - 1000 - DAY * 100; return n >= 1 && n <= 99; }
+  function roundCount(m) { return D.perDay[m]; }
 
   /* ── The high roller: an original little character who starts broke and gets better dressed at every rank,
         standing on a coin stack that grows with the bank ── */
@@ -432,13 +450,16 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function renderHome() {
     document.body.dataset.mode = S.mode; renderRoomBar();
     ['r', 'c'].forEach(function (m) { $('mode-' + m).setAttribute('aria-checked', String(S.mode === m)); });
+    var now = today();
+    if (now !== DAY) { DAY = now; S.round = 1; if (ROOM.on) { ROOM.announce = null; redraw(); } }       // a new day: a new set, back to round 1
+    S.day = DAY;
     if (S.round > roundCount(S.mode)) S.round = roundCount(S.mode);
-    var info = E.round(S.mode, S.round);
+    var info = E.round(S.mode, S.round, DAY);
     $('round-num').textContent = pad(S.round);
     $('round-next').disabled = S.round >= info.count;
     $('start-num').textContent = S.round;
     $('round-prev').disabled = S.round <= 1;
-    $('round-note').textContent = 'Round ' + S.round + ' of ' + info.count + ' \u00b7 no topic ever repeats';
+    $('round-note').textContent = dayLabel(DAY) + ' set \u00b7 round ' + S.round + ' of ' + info.count + ' \u00b7 new set every day';
     var p = S.played[roundKey()];
     $('played').hidden = p == null;
     if (p != null) $('played').textContent = 'You already played this one and scored ' + p + '.';
@@ -463,7 +484,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     }
   }
   function startRound() {
-    var info = E.round(S.mode, S.round);
+    var info = E.round(S.mode, S.round, DAY);
     game = { prompts: info.prompts, i: -1, total: 0, log: [], phase: 'count', raf: 0, timer: 0 };
     stash();
     show('play');
@@ -646,12 +667,12 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     if (typeof m.n === 'string' && m.ts >= p.ts) { p.n = m.n.slice(0, 14); p.ts = m.ts; }
     Object.keys(m.s).forEach(function (k) {
       var v = m.s[k];
-      if (!/^[rc]-\d{1,3}$/.test(k) || !v || !(v.p >= 0 && v.p <= 800) || !(v.ts > 0)) return;
+      if (!/^[rc]-\d{1,7}$/.test(k) || !v || !(v.p >= 0 && v.p <= 800) || !(v.ts > 0)) return;
       if (!p.s[k] || v.ts < p.s[k].ts) p.s[k] = { p: Math.round(v.p), ts: v.ts };       // first finish counts; replays never overwrite it
     });
   }
   function applyRound(m) {
-    if (!m || m.g !== 1 || (m.m !== 'r' && m.m !== 'c') || !(m.r > 0) || !(m.ts > 0)) return;
+    if (!m || m.g !== 1 || (m.m !== 'r' && m.m !== 'c') || !(m.r > 0) || !(m.ts > 0) || m.d !== DAY) return;
     if (!ROOM.announce || m.ts > ROOM.announce.ts) { ROOM.announce = { m: m.m, r: Math.floor(m.r), ts: m.ts }; followRoom(); }
   }
   function myState() { return { g: 1, id: ROOM.id, n: ROOM.name, s: ROOM.mine, ts: Date.now() }; }
@@ -690,7 +711,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
           if (root !== base()) return;
           try {
             var m = JSON.parse(payload.toString());
-            if (topic === root + 'round2') applyRound(m); else if (topic.indexOf(root + 'p/') === 0) applyState(m);
+            if (topic === root + 'round3') applyRound(m); else if (topic.indexOf(root + 'p/') === 0) applyState(m);
             redraw();
           } catch (e) {}
         });
@@ -722,25 +743,25 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     if (a && (a.m !== S.mode || a.r > S.round)) return { m: a.m, r: a.r, join: true };
     if (S.round < roundCount(S.mode)) return { m: S.mode, r: S.round + 1, join: false };
     var o = S.mode === 'r' ? 'c' : 'r';                                  // out of rounds in this mode: offer the other mode's first unplayed round
-    for (var n = 1; n <= roundCount(o); n++) if (S.played[o + '-' + (SET + n)] == null) return { m: o, r: n, join: false, hop: true };
+    for (var n = 1; n <= roundCount(o); n++) if (S.played[keyFor(o, n)] == null) return { m: o, r: n, join: false, hop: true };
     return { m: S.mode, r: S.round, join: false, end: true };
   }
   function nextLabel() {
     var t = nextTarget();
-    $('next-round').textContent = t.join ? 'JOIN ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : t.end ? 'EVERY ROUND PLAYED' : t.hop ? 'ON TO ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : 'NEXT ROUND';
+    $('next-round').textContent = t.join ? 'JOIN ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : t.end ? 'ALL OF TODAY\u2019S ROUNDS PLAYED' : t.hop ? 'ON TO ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : 'NEXT ROUND';
   }
   function goNext() {
     var t = nextTarget();
     game = null; stash(); S.mode = t.m; setRound(t.r);
     if (t.end) { show('home'); return; }
     if (ROOM.on && !(ROOM.announce && ROOM.announce.m === S.mode && ROOM.announce.r === S.round)) {
-      var msg = { g: 1, m: S.mode, r: S.round, ts: Date.now(), id: ROOM.id };
-      applyRound(msg); publish('round2', msg);
+      var msg = { g: 1, m: S.mode, r: S.round, d: DAY, ts: Date.now(), id: ROOM.id };
+      applyRound(msg); publish('round3', msg);
     }
     show('home');
   }
-  function totalFor(p) { var t = 0; for (var k in p.s) t += p.s[k].p; return t; }
-  function roster() { return Object.keys(ROOM.players).map(function (id) { var p = ROOM.players[id]; return { id: id, n: p.n || 'Player', s: p.s, total: totalFor(p), rounds: Object.keys(p.s).length }; }); }
+  function totalFor(p) { var t = 0; for (var k in p.s) if (isToday(k)) t += p.s[k].p; return t; }   // the board is for today's set
+  function roster() { return Object.keys(ROOM.players).map(function (id) { var p = ROOM.players[id]; return { id: id, n: p.n || 'Player', s: p.s, total: totalFor(p), rounds: Object.keys(p.s).filter(isToday).length }; }); }
   function boardRow(pos, p, right, cls) {
     var li = el('li', cls || ''); li.appendChild(el('span', 'pos', pos));
     var nm = el('span', 'nm', p.n); if (p.id === ROOM.id) nm.appendChild(el('i', '', 'YOU')); li.appendChild(nm);
