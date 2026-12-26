@@ -137,11 +137,11 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 
 <!-- ───────── PLAY ───────── -->
 <style>
-.hud{display:flex;align-items:center;gap:10px;font:800 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase}
+.hud{display:flex;align-items:center;gap:10px;height:46px;font:800 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase}
 #q-count{font:800 13px/1 var(--display);letter-spacing:0}
 .chip{padding:6px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .bank{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--mute)}
-.bag{display:block;width:30px;transition:width .5s cubic-bezier(.2,1.5,.4,1);transform-origin:50% 90%}
+.bag{display:block;width:28px;align-self:flex-end;transition:width .5s cubic-bezier(.2,1.5,.4,1);transform-origin:50% 90%}
 .bag svg,.bigbag svg,.mascot svg{display:block;width:100%;height:auto;overflow:visible}
 .bag.pump{animation:pump .55s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pump{35%{transform:scale(1.35) rotate(-7deg)}70%{transform:scale(.95) rotate(3deg)}}
@@ -161,7 +161,51 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 #time-fill{height:100%;background:var(--acc);transform-origin:left}
 #secs{font:900 22px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums}
 .hurry #time-fill{background:var(--bad)} .hurry #secs{color:var(--bad)}
-#prompt{margin:16px 0 14px;font:800 23px/1.2 var(--body);letter-spacing:-.01em;text-wrap:balance;min-height:2.4em}
+#prompt{margin:0;font:800 23px/1.2 var(--body);letter-spacing:-.01em;text-wrap:balance;min-height:2.4em}
+.qa{display:grid;align-items:start;margin:14px 0 10px;min-height:86px}
+.qa>*{grid-area:1/1;min-width:0}
+#play[data-phase="reveal"] #prompt{visibility:hidden}
+.reveal-slot:empty{display:none}
+/* the street scene (art and motion live in scene.js) */
+.gscene{position:relative;height:var(--scene-h,150px);min-height:72px;max-height:210px;margin:0 0 10px;border-radius:16px;overflow:hidden;background:var(--s1,#0B0B12);border:1.5px solid var(--line);isolation:isolate;contain:layout paint;--s1:#0B0B12;--s2:#17151F;--far:#1C1A27;--win:#34314A;--prop:#2A2838;--road:#121118;--lane:#3A384A}
+.gscene.off{display:none}
+.gscene.gs-res{height:150px;margin:0 0 18px}
+.gscene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gscene .s1{stop-color:var(--s1);transition:stop-color .9s}.gscene .s2{stop-color:var(--s2);transition:stop-color .9s}
+.gscene .far{fill:var(--far);transition:fill .9s}.gscene .win{fill:var(--win);opacity:.5;transition:fill .9s}
+.gscene .road{fill:var(--road);transition:fill .9s}.gscene .curb,.gscene .dash{fill:var(--lane);transition:fill .9s}
+.gscene .set{opacity:0;transition:opacity .7s}
+.gscene[data-rank="0"] .set0,.gscene[data-rank="1"] .set1,.gscene[data-rank="2"] .set2,.gscene[data-rank="3"] .set3,.gscene[data-rank="4"] .set4,.gscene[data-rank="5"] .set5{opacity:1}
+.gscene .prop{fill:var(--prop)}.gscene .pl,.gscene .leaf{fill:none;stroke:var(--prop)}
+.gscene .glow{fill:var(--win)}.gscene .flick{animation:gsflick 3.4s infinite}
+.gscene .sign{font-family:var(--display);font-weight:900;fill:var(--win)}.gscene .neon{font-family:var(--display);font-weight:900;fill:var(--win)}
+.gscene .beam{fill:var(--win);opacity:.13}
+.gscene .sun{fill:#FFD98A;opacity:0;transition:opacity .9s}.gscene[data-rank="3"] .sun{opacity:.95}.gscene[data-rank="5"] .sun{opacity:.5}
+.gscene .stars circle{fill:#fff}.gscene .stars{transition:opacity .9s}.gscene .st0{opacity:.85;animation:gstw 2.4s infinite}.gscene .st1{opacity:.5}.gscene .st2{opacity:.3;animation:gstw 3.1s .8s infinite}
+.gscene[data-rank="3"] .stars,.gscene[data-rank="5"] .stars{opacity:.2}
+.gscene .wave{transform-box:fill-box;transform-origin:0% 100%;animation:gswave .42s ease-in-out infinite alternate}
+.gs-plus{font-family:var(--display);font-weight:900;font-size:17px;fill:var(--gold);paint-order:stroke;stroke:#09090C;stroke-width:4px;stroke-linejoin:round}
+.gs-plus.top{fill:#fff}.gs-plus.zero{fill:#8A879A}
+@keyframes gsflick{0%,42%,46%,100%{opacity:1}44%,71%{opacity:.25}70%,72%{opacity:1}}
+@keyframes gstw{50%{opacity:.15}}
+@keyframes gswave{to{transform:rotate(24deg)}}
+.gs-tag,.gs-next{position:absolute;top:7px;padding:4px 7px;border-radius:6px;background:rgba(9,9,12,.62);text-transform:uppercase;white-space:nowrap}
+.gs-tag{left:8px;font:900 9px/1 var(--display);letter-spacing:.03em;color:var(--gold)}
+.gs-next{right:8px;font:800 9px/1 var(--body);letter-spacing:.1em;color:#fff}
+.gs-ruler{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.1)}
+.gs-fill{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:var(--gold);transition:transform .8s cubic-bezier(.2,.9,.2,1)}
+.gs-ruler b{position:absolute;top:-3px;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
+.gs-dot{position:absolute;top:-3px;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#fff;border:2.5px solid var(--ink);transition:left .8s cubic-bezier(.2,.9,.2,1)}
+.gs-bubble{position:absolute;padding:6px 9px;border-radius:11px 11px 11px 3px;background:#F4F1E9;color:#09090C;font:800 12px/1.2 var(--body);opacity:0;transform:translateY(6px) scale(.9);transform-origin:left bottom;transition:opacity .16s,transform .22s cubic-bezier(.2,1.5,.4,1);pointer-events:none;z-index:2}
+.gs-bubble.on{opacity:1;transform:none}
+.gs-next{transition:opacity .15s}.gs-bubble.on~.gs-next{opacity:0}
+.gs-bubble[data-kind="top"]{background:var(--gold)}.gs-bubble[data-kind="zero"]{background:#3A384A;color:#fff}
+.gs-banner{position:absolute;left:-12%;right:-12%;top:30%;padding:7px 0 8px;background:var(--hot);color:#09090C;text-align:center;transform:skewY(-4deg) translateX(-125%);pointer-events:none;z-index:3;text-transform:uppercase}
+.gs-banner b{display:block;font:900 21px/1 var(--display);letter-spacing:-.03em}
+.gs-banner small{display:block;font:800 9px/1.5 var(--body);letter-spacing:.22em}
+.gs-banner.on{animation:gsban 1.8s cubic-bezier(.2,.9,.2,1) both}
+.gs-banner[data-rank="2"]{background:var(--ice)}.gs-banner[data-rank="4"]{background:#7B5CFF;color:#fff}.gs-banner[data-rank="5"]{background:var(--gold)}
+@keyframes gsban{0%{transform:skewY(-4deg) translateX(-125%)}16%,80%{transform:skewY(-4deg) translateX(0)}100%{transform:skewY(-4deg) translateX(125%)}}
 #answer-form{display:grid;grid-template-columns:1fr auto;gap:8px}
 #answer{width:100%;min-width:0;height:58px;padding:0 14px;border:2px solid var(--line);border-radius:14px;background:var(--panel);font:700 19px/1 var(--body);outline:0}
 #answer:focus{border-color:var(--acc)}
@@ -169,7 +213,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 #lock{height:58px;padding:0 16px;border:0;border-radius:14px;background:var(--acc);color:var(--ink);font:800 12px/1 var(--display);letter-spacing:.04em;white-space:nowrap}
 .shake{animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.feedback{margin-top:12px;min-height:84px}
+.feedback{margin-top:8px;min-height:20px}
 .miss{margin:0;color:var(--bad);font-weight:700;font-size:14px}
 .reveal{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--panel);border:1.5px solid var(--line);animation:pop .28s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.94);opacity:.4}}
@@ -180,6 +224,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 .reveal .what small{display:block;font:800 10px/1.5 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 .reveal .best{margin:0;font-size:13px;color:var(--mute);font-weight:700}
 .reveal .quip{grid-column:1/-1;margin:2px 0 0;font-size:13px;font-weight:800;color:var(--text)}
+.reveal .best{grid-column:1/-1}
 .reveal .quip span{color:var(--gold)}
 .countdown{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(9,9,12,.94);font:900 44vw/1 var(--display);color:var(--acc);letter-spacing:-.06em}
 .countdown[hidden]{display:none}
@@ -194,7 +239,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <div class="hud"><span id="q-count">1/8</span><span id="q-cat" class="chip">Category</span><span class="bank"><span id="bag" class="bag" aria-hidden="true"></span><span class="bk"><b><span id="bank">0</span><i> pts</i></b><small id="rank-name">Broke</small></span></span></div>
   <div class="pips" id="pips" aria-hidden="true"></div>
   <div class="timer"><div class="bar"><div id="time-fill"></div></div><b id="secs" aria-label="Seconds left">25</b></div>
-  <h2 id="prompt">Get ready</h2>
+  <div class="qa"><h2 id="prompt">Get ready</h2><div id="reveal-slot" class="reveal-slot" aria-live="polite"></div></div>
+  <div id="scene" class="gscene" aria-hidden="true"></div>
   <form id="answer-form" autocomplete="off" novalidate>
     <input id="answer" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Type your answer" aria-label="Your answer">
     <button id="lock" type="submit">LOCK IN</button>
@@ -255,6 +301,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     </div>
     <div class="bigbag" id="res-bag" aria-hidden="true"></div>
   </div>
+  <div id="res-scene" class="gscene gs-res" aria-hidden="true"></div>
   <section id="live" class="live" hidden>
     <h3 class="h3">This round <small id="live-status"></small></h3>
     <ol class="board" id="board-round"></ol>
@@ -311,8 +358,9 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 </section>
 
 </main>
-<script src="data.js?v=8"></script>
-<script src="engine.js?v=8"></script>
+<script src="data.js?v=9"></script>
+<script src="engine.js?v=9"></script>
+<script src="scene.js?v=9"></script>
 <script>
 (function () {
   'use strict';
@@ -363,7 +411,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     if (g.log.length !== (answering ? g.i : g.i + 1)) return false;
     S.mode = g.mode === 'c' ? 'c' : 'r'; if (g.round > 0) S.round = Math.floor(g.round);
     game = { prompts: prompts, i: answering ? g.i - 1 : g.i, total: g.total | 0, log: g.log, phase: 'paused', raf: 0, timer: 0 };
-    document.body.dataset.mode = S.mode; show('play'); renderHud();
+    document.body.dataset.mode = S.mode; if (scene()) SCN.set(game.total); show('play'); renderHud();
     $('q-count').textContent = (g.i + 1) + '/8'; $('q-cat').textContent = MODE_NAME[S.mode]; $('prompt').textContent = ''; $('feedback').textContent = '';
     $('resume').hidden = false;
     return true;
@@ -381,7 +429,27 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function show(screen) { document.body.dataset.screen = screen; window.scrollTo(0, 0); }
+  var SCN = null, RSCN = null;
+  function show(screen) {
+    document.body.dataset.screen = screen; window.scrollTo(0, 0);
+    if (SCN) { if (screen === 'play') SCN.start(); else SCN.stop(); }
+    if (RSCN) { if (screen === 'results') { RSCN.start(); RSCN.layout(); } else RSCN.stop(); }
+    if (screen === 'play') fitScene();
+  }
+  function scene() {
+    if (!SCN && window.GillionScene) { try { SCN = window.GillionScene.create($('scene'), { ranks: G.RANKS, max: G.MAX }); } catch (e) { SCN = null; $('scene').classList.add('off'); } }
+    return SCN;
+  }
+  // Give the scene whatever room is left above the keyboard; hide it on screens too short to fit it.
+  function fitScene() {
+    var sc = $('scene'); if (!sc || document.body.dataset.screen !== 'play') return;
+    var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight, was = sc.classList.contains('off');
+    sc.classList.remove('off');
+    var top = sc.getBoundingClientRect().top + window.scrollY, avail = vh - top - 58 - 10 - 28 - 12;
+    if (avail < 60) { sc.classList.add('off'); return; }
+    sc.style.setProperty('--scene-h', Math.round(Math.max(72, Math.min(210, avail))) + 'px');
+    if (SCN) SCN.layout();
+  }
   function heat(pts) { return pts >= 100 ? 'top' : (pts > 0 ? 'mid' : 'zero'); }
   // A round's key is unique forever: r-1001 is Rare round 1 of day 0, c-1203 is Closest round 3 of day 2.
   function keyFor(m, r) { return m + '-' + (1000 + DAY * 100 + r); }
@@ -474,7 +542,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     $('bank').textContent = game.total;
     $('rank-name').textContent = G.RANKS[st].name;
     if (bag.dataset.st !== String(st)) { bag.innerHTML = bagSVG(st); bag.dataset.st = String(st); }
-    bag.style.width = Math.round(30 + 22 * full) + 'px';
+    bag.style.width = Math.round(28 + 10 * full) + 'px';
     if (pump) { bag.classList.remove('pump'); void bag.offsetWidth; bag.classList.add('pump'); }
     var pips = $('pips'); pips.textContent = '';
     for (var i = 0; i < game.prompts.length; i++) {
@@ -487,6 +555,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     var info = E.round(S.mode, S.round, DAY);
     game = { prompts: info.prompts, i: -1, total: 0, log: [], phase: 'count', raf: 0, timer: 0 };
     stash();
+    if (scene()) SCN.set(0);
     show('play');
     $('play').classList.remove('hurry');
     $('q-count').textContent = '1/' + game.prompts.length;
@@ -517,8 +586,9 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     $('q-cat').textContent = p.c;
     $('prompt').textContent = p.q;
     $('answer').value = ''; $('lock').textContent = 'LOCK IN';
-    $('feedback').textContent = '';
-    renderHud();
+    $('feedback').textContent = ''; $('reveal-slot').textContent = '';
+    if (SCN) SCN.hush();
+    renderHud(); fitScene();
     stash();
     focusAnswer(); loop();
   }
@@ -556,9 +626,9 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     what.appendChild(document.createTextNode(res.status === 'timeout' ? 'No answer' : entry.display + (entry.val ? ' · ' + entry.val : '')));
     box.appendChild(what);
     if (entry.best) box.appendChild(el('p', 'best', entry.best));
-    var quip = el('p', 'quip', G.quip(p.m, pts, res.status === 'timeout') + ' Total: ');
-    quip.appendChild(el('span', '', game.total + ' pts')); box.appendChild(quip);
-    $('feedback').textContent = ''; $('feedback').appendChild(box);
+    $('feedback').textContent = ''; $('reveal-slot').textContent = ''; $('reveal-slot').appendChild(box);
+    var line = G.quip(p.m, pts, res.status === 'timeout');
+    if (SCN && !$('scene').classList.contains('off')) SCN.score(pts, game.total, { say: line }); else box.appendChild(el('p', 'quip', line));
     $('answer').value = '';
     $('lock').textContent = game.i === game.prompts.length - 1 ? 'RESULTS' : 'NEXT';
     stash();
@@ -578,6 +648,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
       ? res.display + ' doesn\u2019t fit this one. Try another.'
       : '\u201c' + raw.slice(0, 40) + '\u201d isn\u2019t on the list. Try another.';
     $('feedback').textContent = ''; $('feedback').appendChild(el('p', 'miss', msg));
+    if (SCN) SCN.say(res.status === 'invalid' ? 'Real, but it doesn\u2019t fit.' : 'Not on the list. Keep going!', 'miss', 1500);
     $('answer').value = '';
     var a = $('answer'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
   }
@@ -597,6 +668,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     $('res-rank').textContent = G.RANKS[r].name; $('res-rank').dataset.top = top ? '1' : '0';
     $('res-total').textContent = total;
     $('res-bag').innerHTML = bagSVG(r);
+    if (!RSCN && window.GillionScene) { try { RSCN = window.GillionScene.create($('res-scene'), { ranks: G.RANKS, max: G.MAX, idle: 26 }); } catch (e) { RSCN = null; $('res-scene').classList.add('off'); } }
+    if (RSCN) RSCN.set(total);
     var tower = $('tower'); tower.textContent = '';
     for (var i = G.RANKS.length - 1; i >= 0; i--) {
       var f = el('div', 'floor' + (i <= r ? ' lit' : '') + (i === r ? ' you' : ''));
@@ -857,6 +930,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   /* ── Wiring ── */
   $('mode-r').addEventListener('click', function () { setMode('r'); });
   $('mode-c').addEventListener('click', function () { setMode('c'); });
+  window.addEventListener('resize', fitScene);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitScene);
   $('round-prev').addEventListener('click', function () { setRound(S.round - 1); });
   $('round-next').addEventListener('click', function () { setRound(S.round + 1); });
   $('start').addEventListener('click', startRound);
