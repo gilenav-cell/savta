@@ -585,83 +585,99 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     try { navigator.clipboard.writeText(text).then(ok, manual); } catch (e) { manual(); }
   }
 
-  /* ── Rooms and the live scoreboard (only where a relay is reachable) ── */
-  var RELAY = window.GILLION_RELAY || (/(^|\.)github\.io$/.test(location.hostname) ? 'https://ntfy.sh' : null);
-  var RKEY = 'gillion.room', OKEY = 'gillion.outbox';
-  var ROOM = { on: false, solo: false, code: '', name: '', id: '', players: {}, announce: null, es: null, status: 'off', seen: {} };
+  /* ── Rooms and the live scoreboard (only where message brokers are reachable) ──
+     Every phone keeps its own little record (name + scores) and publishes it as a "retained" message on public
+     MQTT brokers. Anyone who joins the room later receives everyone's latest record straight away. */
+  var BROKERS = window.GILLION_BROKERS || (/(^|\.)github\.io$/.test(location.hostname) ? ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'] : null);
+  var RELAY = !!(BROKERS && BROKERS.length);
+  var RKEY = 'gillion.room';
+  var ROOM = { on: false, solo: false, code: '', name: '', id: '', players: {}, mine: {}, announce: null, links: [], status: 'off' };
   function rid(n) { var s = '', a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; for (var i = 0; i < n; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
   function loadRoom() {
     try { var o = JSON.parse(localStorage.getItem(RKEY)) || {}; ROOM.code = String(o.code || ''); ROOM.name = String(o.name || ''); ROOM.id = String(o.id || ''); ROOM.solo = !!o.solo; } catch (e) {}
     if (!ROOM.id) ROOM.id = rid(8);
   }
   function saveRoom() { try { localStorage.setItem(RKEY, JSON.stringify({ code: ROOM.code, name: ROOM.name, id: ROOM.id, solo: ROOM.solo })); } catch (e) {} }
-  function topicUrl() { return RELAY + '/gillion-' + ROOM.code.toLowerCase() + '-k7p2x9'; }
-  function setStatus(s) { ROOM.status = s; renderRoomBar(); renderLive(); }
+  function loadMine() { ROOM.mine = {}; try { var o = JSON.parse(localStorage.getItem('gillion.me.' + ROOM.code)); if (o && typeof o === 'object') ROOM.mine = o; } catch (e) {} }
+  function saveMine() { try { localStorage.setItem('gillion.me.' + ROOM.code, JSON.stringify(ROOM.mine)); } catch (e) {} }
+  function base() { return 'gillion/v1/' + ROOM.code + '/'; }
+  function setStatus(s) { if (ROOM.status === s) return; ROOM.status = s; renderRoomBar(); renderLive(); }
+  function refreshStatus() {
+    var L = ROOM.links;
+    if (L.some(function (c) { return c.connected; })) return setStatus('live');
+    setStatus(L.length && L.every(function (c) { return c._failed; }) ? 'off' : 'connecting');
+  }
+  function redraw() { renderRoomBar(); renderLive(); if (document.body.dataset.screen === 'scores') renderScores(); }
 
-  function applyMsg(m) {
-    if (!m || m.g !== 1 || typeof m.id !== 'string') return;
-    if (m.t === 'join' || m.t === 'score') {
-      var p = ROOM.players[m.id] || (ROOM.players[m.id] = { n: '', s: {}, ts: 0 });
-      if (typeof m.n === 'string' && m.ts >= p.ts) { p.n = m.n.slice(0, 14); p.ts = m.ts; }
-      if (m.t === 'score' && (m.m === 'r' || m.m === 'c') && m.r > 0 && m.s >= 0 && m.s <= 800) {
-        var k = m.m + '-' + Math.floor(m.r);
-        if (!p.s[k] || m.ts < p.s[k].ts) p.s[k] = { p: Math.round(m.s), ts: m.ts };   // first finish counts; replays don't overwrite it
-      }
-    } else if (m.t === 'round' && (m.m === 'r' || m.m === 'c') && m.r > 0) {
-      if (!ROOM.announce || m.ts > ROOM.announce.ts) { ROOM.announce = { m: m.m, r: Math.floor(m.r), ts: m.ts }; followRoom(); }
-    }
+  function applyState(m) {
+    if (!m || m.g !== 1 || typeof m.id !== 'string' || !m.id || !m.s || typeof m.s !== 'object') return;
+    var p = ROOM.players[m.id] || (ROOM.players[m.id] = { n: '', s: {}, ts: 0 });
+    if (typeof m.n === 'string' && m.ts >= p.ts) { p.n = m.n.slice(0, 14); p.ts = m.ts; }
+    Object.keys(m.s).forEach(function (k) {
+      var v = m.s[k];
+      if (!/^[rc]-\d{1,3}$/.test(k) || !v || !(v.p >= 0 && v.p <= 800) || !(v.ts > 0)) return;
+      if (!p.s[k] || v.ts < p.s[k].ts) p.s[k] = { p: Math.round(v.p), ts: v.ts };       // first finish counts; replays never overwrite it
+    });
   }
-  function onRelay(ev) {
-    try {
-      var o = JSON.parse(ev.data);
-      if (o.event && o.event !== 'message') return;
-      if (o.id) { if (ROOM.seen[o.id]) return; ROOM.seen[o.id] = 1; }
-      applyMsg(JSON.parse(o.message));
-      renderRoomBar(); renderLive(); if (document.body.dataset.screen === 'scores') renderScores();
-    } catch (e) {}
+  function applyRound(m) {
+    if (!m || m.g !== 1 || (m.m !== 'r' && m.m !== 'c') || !(m.r > 0) || !(m.ts > 0)) return;
+    if (!ROOM.announce || m.ts > ROOM.announce.ts) { ROOM.announce = { m: m.m, r: Math.floor(m.r), ts: m.ts }; followRoom(); }
   }
+  function myState() { return { g: 1, id: ROOM.id, n: ROOM.name, s: ROOM.mine, ts: Date.now() }; }
+  function publish(topic, obj) {
+    var body = JSON.stringify(obj);
+    ROOM.links.forEach(function (c) { if (c.connected) { try { c.publish(base() + topic, body, { qos: 1, retain: true }); } catch (e) {} } });
+  }
+  function publishMine() { var st = myState(); applyState(st); publish('p/' + ROOM.id, st); redraw(); }
+  function ensureMqtt(cb) {
+    if (window.mqtt) return cb();
+    if (ensureMqtt.q) { ensureMqtt.q.push(cb); return; }
+    ensureMqtt.q = [cb];
+    var s = document.createElement('script'); s.src = 'mqtt.min.js';
+    s.onload = function () { var q = ensureMqtt.q || []; ensureMqtt.q = null; q.forEach(function (f) { f(); }); };
+    s.onerror = function () { ensureMqtt.q = null; setStatus('off'); };
+    document.head.appendChild(s);
+  }
+  function disconnect() { ROOM.links.forEach(function (c) { try { c.end(true); } catch (e) {} }); ROOM.links = []; }
   function connect() {
-    if (ROOM.es) { try { ROOM.es.close(); } catch (e) {} ROOM.es = null; }
-    if (!ROOM.on) return;
+    disconnect();
+    if (!ROOM.on || !RELAY) return;
     setStatus('connecting');
-    try {
-      var es = new EventSource(topicUrl() + '/sse?since=12h'), fails = 0, opened = false;
-      es.onopen = function () { fails = 0; opened = true; setStatus('live'); flushOutbox(); };
-      es.onmessage = onRelay;
-      es.onerror = function () {
-        if (ROOM.es !== es) return;
-        fails++; setStatus(!opened || fails >= 2 || es.readyState === 2 ? 'off' : 'connecting');
-        if (es.readyState === 2) setTimeout(function () { if (ROOM.es === es && ROOM.on) connect(); }, 5000);   // browser gave up: start over
-      };
-      ROOM.es = es;
-    } catch (e) { setStatus('off'); }
+    ensureMqtt(function () {
+      if (!ROOM.on || ROOM.links.length) return;
+      var root = base();
+      BROKERS.forEach(function (url) {
+        var c;
+        try { c = window.mqtt.connect(url, { clientId: 'gillion_' + ROOM.id + '_' + rid(5), clean: true, reconnectPeriod: 3000, connectTimeout: 8000, keepalive: 30 }); } catch (e) { return; }
+        c.on('connect', function () {
+          c._failed = false;
+          c.subscribe(root + '#', { qos: 1 });
+          try { c.publish(root + 'p/' + ROOM.id, JSON.stringify(myState()), { qos: 1, retain: true }); } catch (e) {}
+          refreshStatus();
+        });
+        c.on('message', function (topic, payload) {
+          if (root !== base()) return;
+          try {
+            var m = JSON.parse(payload.toString());
+            if (topic === root + 'round') applyRound(m); else if (topic.indexOf(root + 'p/') === 0) applyState(m);
+            redraw();
+          } catch (e) {}
+        });
+        ['close', 'offline', 'error'].forEach(function (ev) { c.on(ev, function () { if (!c.connected) c._failed = true; refreshStatus(); }); });
+        ROOM.links.push(c);
+      });
+      refreshStatus();
+    });
   }
-  function outbox() { try { return JSON.parse(localStorage.getItem(OKEY)) || []; } catch (e) { return []; } }
-  function setOutbox(q) { try { localStorage.setItem(OKEY, JSON.stringify(q.slice(-30))); } catch (e) {} }
-  var flushing = false;
-  function flushOutbox() {
-    if (flushing || !ROOM.on) return;
-    var q = outbox().filter(function (x) { return x.code === ROOM.code; });
-    if (!q.length) return;
-    flushing = true;
-    fetch(topicUrl(), { method: 'POST', body: JSON.stringify(q[0].msg) }).then(function (r) {
-      flushing = false;
-      if (!r.ok) throw new Error('relay ' + r.status);
-      setOutbox(outbox().filter(function (x) { return x.msg.ts !== q[0].msg.ts || x.msg.t !== q[0].msg.t; }));
-      flushOutbox();
-    }).catch(function () { flushing = false; setTimeout(flushOutbox, 4000); });
+  function postScore(total) {
+    var k = roundKey();
+    if (!ROOM.mine[k]) { ROOM.mine[k] = { p: total, ts: Date.now() }; saveMine(); }
+    publishMine();
   }
-  function send(msg) {
-    msg.g = 1; msg.id = ROOM.id; msg.n = ROOM.name; msg.ts = Date.now();
-    applyMsg(msg);                                   // show my own update right away
-    var q = outbox(); q.push({ code: ROOM.code, msg: msg }); setOutbox(q);
-    flushOutbox(); renderRoomBar(); renderLive();
-  }
-  function postScore(total) { send({ t: 'score', m: S.mode, r: S.round, s: total }); }
   function joinRoom(code, name) {
     ROOM.code = code.toUpperCase(); ROOM.name = name; ROOM.solo = false; ROOM.on = true;
-    ROOM.players = {}; ROOM.announce = null; ROOM.seen = {};
-    saveRoom(); connect(); send({ t: 'join' });
+    ROOM.players = {}; ROOM.announce = null;
+    saveRoom(); loadMine(); applyState(myState()); connect();
     try { history.replaceState(null, '', '#room-' + ROOM.code); } catch (e) {}
   }
   function followRoom() {
@@ -682,7 +698,10 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function goNext() {
     var t = nextTarget();
     game = null; stash(); S.mode = t.m; setRound(t.r);
-    if (ROOM.on && !(ROOM.announce && ROOM.announce.m === S.mode && ROOM.announce.r === S.round)) send({ t: 'round', m: S.mode, r: S.round });
+    if (ROOM.on && !(ROOM.announce && ROOM.announce.m === S.mode && ROOM.announce.r === S.round)) {
+      var msg = { g: 1, m: S.mode, r: S.round, ts: Date.now(), id: ROOM.id };
+      applyRound(msg); publish('round', msg);
+    }
     show('home');
   }
   function totalFor(p) { var t = 0; for (var k in p.s) t += p.s[k].p; return t; }
@@ -787,14 +806,19 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   $('start').addEventListener('click', startRound);
   $('join-form').addEventListener('submit', function (ev) { ev.preventDefault(); lobbyJoin(false); });
   $('join-new').addEventListener('click', function () { lobbyJoin(true); });
-  $('join-solo').addEventListener('click', function () { ROOM.on = false; ROOM.solo = true; saveRoom(); if (ROOM.es) { try { ROOM.es.close(); } catch (e) {} } renderHome(); show('home'); });
+  $('join-solo').addEventListener('click', function () { ROOM.on = false; ROOM.solo = true; saveRoom(); disconnect(); renderHome(); show('home'); });
   $('room-change').addEventListener('click', function () { openLobby(''); });
   $('room-invite').addEventListener('click', function () {
     var b = $('room-invite'), link = location.origin + location.pathname + '#room-' + ROOM.code;
     var done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy invite'; }, 2200); };
     try { navigator.clipboard.writeText(link).then(function () { done('Copied'); }, function () { done('Code: ' + ROOM.code); }); } catch (e) { done('Code: ' + ROOM.code); }
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && ROOM.on) { if (!ROOM.es || ROOM.es.readyState === 2) connect(); else flushOutbox(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !ROOM.on) return;
+    if (!ROOM.links.length) return connect();
+    ROOM.links.forEach(function (c) { if (!c.connected && !c.reconnecting) { try { c.reconnect(); } catch (e) {} } });
+    if (ROOM.links.some(function (c) { return c.connected; })) publishMine();
+  });
   $('resume-go').addEventListener('click', function () { $('resume').hidden = true; if (game && game.phase === 'paused') { focusAnswer(); nextQuestion(); } });
   $('answer-form').addEventListener('submit', onSubmit);
   $('lock').addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -831,7 +855,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     loadRoom();
     if (RELAY) {
       $('res-scores').textContent = 'All totals';
-      if (ROOM.code && ROOM.name && !ROOM.solo) { ROOM.on = true; connect(); renderRoomBar(); }
+      if (ROOM.code && ROOM.name && !ROOM.solo) { ROOM.on = true; loadMine(); applyState(myState()); connect(); renderRoomBar(); }
     }
     if (tryResume()) return;
     if (RELAY && !ROOM.on && (!ROOM.solo || /^#(room-)?[A-Za-z]{4}$/.test(location.hash || ''))) openLobby('');
