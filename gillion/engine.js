@@ -187,7 +187,7 @@
   }
   var FACTS = ['couch-cushion change', '$1K+ \u00b7 rent money', '$100K+ \u00b7 sports car', '$1M+ \u00b7 beach house', '$1B+ \u00b7 buys a pro team', '$1 Gillion+ \u00b7 buys the league'];
   function quip(mode, pts, timedOut) {
-    if (timedOut) return 'The clock won. The bag goes hungry.';
+    if (timedOut) return 'The clock won. Not a dime.';
     if (mode === 'c') {
       if (pts >= 100) return 'Dead on the money.';
       if (pts >= 90) return 'So close you could smell it.';
