@@ -156,40 +156,14 @@
     if (pts >= 60) return 'Rare';
     if (pts >= 30) return 'Solid';
     if (pts >= 15) return 'Common';
-    return pts > 0 ? 'Pocket change' : 'Nothing';
+    return pts > 0 ? 'Too easy' : 'Nothing';
   }
 
-  // Points turn into a bank balance on a curve that hits each rank's milestone: $1K, $100K, $1M, $1B, then 1 Gillion.
-  var ANCH = [[0, 0], [160, 3], [320, 5], [480, 6], [600, 9], [700, 12], [800, 15]];
-  function money(p) {
-    if (!(p > 0)) return 0;
-    p = Math.min(800, p);
-    for (var i = 1; i < ANCH.length; i++) {
-      if (p <= ANCH[i][0]) {
-        var a = ANCH[i - 1], b = ANCH[i];
-        return Math.pow(10, a[1] + (b[1] - a[1]) * (p - a[0]) / (b[0] - a[0]));
-      }
-    }
-    return 1e15;
-  }
-  function fmtMoney(v) {
-    if (!(v > 0)) return '$0';
-    if (v < 999.5) return '$' + Math.round(v);
-    var units = [[1e12, ' Gillion'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-    for (var i = 0; i < units.length; i++) {
-      if (v >= units[i][0] * 0.9995) {
-        var n = v / units[i][0];
-        var s = n < 9.95 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return '$' + s + units[i][1];
-      }
-    }
-    return '$' + Math.round(v);
-  }
-  var FACTS = ['couch-cushion change', '$1K+ \u00b7 rent money', '$100K+ \u00b7 sports car', '$1M+ \u00b7 beach house', '$1B+ \u00b7 buys a pro team', '$1 Gillion+ \u00b7 buys the league'];
+  var FACTS = RANKS.map(function (r) { return r.min + '+ pts'; });
   function quip(mode, pts, timedOut) {
-    if (timedOut) return 'The clock won. Not a dime.';
+    if (timedOut) return 'The clock won that one.';
     if (mode === 'c') {
-      if (pts >= 100) return 'Dead on the money.';
+      if (pts >= 100) return 'Dead on.';
       if (pts >= 90) return 'So close you could smell it.';
       if (pts >= 70) return 'Right neighborhood.';
       if (pts >= 40) return 'Same zip code, barely.';
@@ -198,13 +172,13 @@
     }
     if (pts >= 100) return 'Nobody else is saying that.';
     if (pts >= 85) return 'Hardly anyone goes there.';
-    if (pts >= 60) return 'Now that pays.';
-    if (pts >= 30) return 'Pays the bills.';
+    if (pts >= 60) return 'Now that scores.';
+    if (pts >= 30) return 'Solid points.';
     if (pts >= 15) return 'Safe. A little too safe.';
     return 'Everybody said that.';
   }
 
-  var api = { norm: norm, dist: dist, create: create, RANKS: RANKS, rank: rank, tier: tier, MAX: 800, money: money, fmtMoney: fmtMoney, FACTS: FACTS, quip: quip };
+  var api = { norm: norm, dist: dist, create: create, RANKS: RANKS, rank: rank, tier: tier, MAX: 800, FACTS: FACTS, quip: quip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.GillionEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

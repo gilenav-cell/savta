@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gillion</title>
-<meta name="claude:search" content="Gillion is a party trivia game for phones. Pick Rare mode, where rarer correct answers pay more, or Closest mode, where you name the answer nearest a hidden number, then play 8 timed questions in a numbered round so every phone gets the same set. Dark neon look with a bankroll tower that ranks scores from Broke to Gillionaire, plus a scorekeeper for running totals. A rarest-answer trivia game in the style of daily web quiz games.">
+<meta name="claude:search" content="Gillion is a party trivia game for phones. Pick Rare mode, where rarer correct answers score more, or Closest mode, where you name the answer nearest a hidden number, then play 8 timed questions in a numbered round so every phone gets the same set. Dark neon look with a money bag that fills as you score, ranks from Broke to Gillionaire, and a live scoreboard. A rarest-answer trivia game in the style of daily web quiz games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800;900&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
@@ -107,7 +107,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <header class="brand">
     <p class="kicker">Party trivia · 8 questions · 4 minutes</p>
     <h1 class="wordmark" aria-label="Gillion"><span class="gil">GIL</span>LION</h1>
-    <div class="tagrow"><p class="tag">Same questions on every phone. Biggest bankroll wins.</p><div class="mascot" id="mascot" aria-hidden="true"></div></div>
+    <div class="tagrow"><p class="tag">Same questions on every phone. Most points wins.</p><div class="mascot" id="mascot" aria-hidden="true"></div></div>
   </header>
   <div class="roombar" id="roombar" hidden>
     <span><b id="room-code">ROOM</b><small id="room-meta">connecting</small></span>
@@ -116,8 +116,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   </div>
   <p id="boot-error" hidden>The questions did not load. Reload the page to try again.</p>
   <div class="modes" role="radiogroup" aria-label="Game mode">
-    <button type="button" class="mode" id="mode-r" data-mode="r" role="radio" aria-checked="true"><b>RARE</b><span>Any right answer scores. The rarer it is, the more it pays.</span></button>
-    <button type="button" class="mode" id="mode-c" data-mode="c" role="radio" aria-checked="false"><b>CLOSEST</b><span>Every question hides a number. Land nearest and cash in.</span></button>
+    <button type="button" class="mode" id="mode-r" data-mode="r" role="radio" aria-checked="true"><b>RARE</b><span>Any right answer scores. The rarer it is, the more points.</span></button>
+    <button type="button" class="mode" id="mode-c" data-mode="c" role="radio" aria-checked="false"><b>CLOSEST</b><span>Every question hides a number. Land nearest to score big.</span></button>
   </div>
   <div class="roundbox">
     <button type="button" id="round-prev" aria-label="Previous round" disabled>&#8249;</button>
@@ -129,7 +129,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <ol class="rules">
     <li><span>Everyone picks the same mode and round number, then hits start. <em>Same number, same 8 questions.</em></span></li>
     <li><span>You get 25 seconds per question. <em>A wrong guess costs time, not points, so keep typing.</em></span></li>
-    <li><span>Compare bankrolls at the end, then tap Next round for a fresh set.</span></li>
+    <li><span>Compare scores at the end, then tap Next round for a fresh set.</span></li>
   </ol>
   <button type="button" class="ghost" id="open-scores">Open scorekeeper</button>
   <p class="fine">Small typos are forgiven. Country figures are GeoNames estimates from about 2018, and state figures are from the 2020 Census.</p>
@@ -147,6 +147,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 @keyframes pump{35%{transform:scale(1.35) rotate(-7deg)}70%{transform:scale(.95) rotate(3deg)}}
 .bk{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-transform:none}
 .bk b{font:900 17px/1 var(--display);color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bk b i{font:800 9px/1 var(--body);font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.bag .lvl{transition:transform .7s cubic-bezier(.2,1.2,.4,1)}
 .bk small{font:800 9px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
 .pips{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0 0}
 .pips i{height:6px;border-radius:3px;background:var(--panel)}
@@ -189,7 +191,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 @keyframes count{from{transform:scale(1.5) skewX(-9deg);opacity:0}to{transform:skewX(-9deg)}}
 </style>
 <section id="play" class="screen" data-phase="answer">
-  <div class="hud"><span id="q-count">1/8</span><span id="q-cat" class="chip">Category</span><span class="bank"><span id="bag" class="bag" aria-hidden="true"></span><span class="bk"><b id="money">$0</b><small><span id="rank-name">Broke</span> · <span id="bank">0</span> pts</small></span></span></div>
+  <div class="hud"><span id="q-count">1/8</span><span id="q-cat" class="chip">Category</span><span class="bank"><span id="bag" class="bag" aria-hidden="true"></span><span class="bk"><b><span id="bank">0</span><i> pts</i></b><small id="rank-name">Broke</small></span></span></div>
   <div class="pips" id="pips" aria-hidden="true"></div>
   <div class="timer"><div class="bar"><div id="time-fill"></div></div><b id="secs" aria-label="Seconds left">25</b></div>
   <h2 id="prompt">Get ready</h2>
@@ -249,7 +251,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     <div>
       <p class="kicker" id="res-kicker">Rare · Round 1</p>
       <h2 class="rankname" id="res-rank">Broke</h2>
-      <p class="total"><b id="res-total">0</b><span>/ 800 pts</span><em id="res-money">$0</em></p>
+      <p class="total"><b id="res-total">0</b><span>/ 800 pts</span></p>
     </div>
     <div class="bigbag" id="res-bag" aria-hidden="true"></div>
   </div>
@@ -264,7 +266,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     <div class="pair"><button type="button" id="copy" class="ghost">Copy my result</button><button type="button" id="res-scores" class="ghost">Scorekeeper</button></div>
   </div>
   <textarea id="copy-fallback" hidden readonly aria-label="Your result, ready to copy"></textarea>
-  <div class="tower" id="tower" aria-label="Bankroll tower"></div>
+  <div class="tower" id="tower" aria-label="Rank ladder"></div>
   <h3 class="h3">Your answers</h3>
   <ol class="recap" id="recap"></ol>
 </section>
@@ -295,7 +297,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 <section id="scores" class="screen">
   <p class="kicker">Scorekeeper</p>
   <h2 class="sc-title">RUNNING TOTALS</h2>
-  <p class="sub" id="sc-context">Type in each bankroll after a round.</p>
+  <p class="sub" id="sc-context">Type in each score after a round.</p>
   <form id="add-player" autocomplete="off" novalidate>
     <input id="player-name" type="text" maxlength="16" autocapitalize="words" autocomplete="off" placeholder="Add a player" aria-label="Player name">
     <button type="submit">ADD</button>
@@ -309,8 +311,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 </section>
 
 </main>
-<script src="data.js"></script>
-<script src="engine.js"></script>
+<script src="data.js?v=7"></script>
+<script src="engine.js?v=7"></script>
 <script>
 (function () {
   'use strict';
@@ -323,7 +325,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   var TIME = { q: window.GILLION_QTIME || 25000, reveal: FAST ? 30 : 3200, count: FAST ? 15 : 700 };
   var KEY = 'gillion.v1';
   var MODE_NAME = { r: 'Rare', c: 'Closest' };
-  var S = { mode: 'r', round: 1, played: {}, players: [] };
+  var SET = 100;   // question set tag: keys for this set are r-101, c-101, ... so scores from the first set stay in the running totals
+  var S = { mode: 'r', round: 1, played: {}, players: [], set: SET };
   var game = null, backTo = 'home';
   var GKEY = 'gillion.game';
   // Keeps a round alive across a page reload (for example when the game is updated mid-round).
@@ -355,7 +358,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     try {
       var o = JSON.parse(localStorage.getItem(KEY)) || {};
       if (o.mode === 'c' || o.mode === 'r') S.mode = o.mode;
-      if (o.round > 0) S.round = Math.floor(o.round);
+      if (o.round > 0 && o.set === SET) S.round = Math.floor(o.round);
       if (o.played && typeof o.played === 'object') S.played = o.played;
       if (Array.isArray(o.players)) S.players = o.players.filter(function (p) { return p && typeof p.n === 'string' && p.s && typeof p.s === 'object'; });
     } catch (e) {}
@@ -365,7 +368,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function show(screen) { document.body.dataset.screen = screen; window.scrollTo(0, 0); }
   function heat(pts) { return pts >= 100 ? 'top' : (pts > 0 ? 'mid' : 'zero'); }
-  function roundKey() { return S.mode + '-' + S.round; }
+  function roundKey() { return S.mode + '-' + (SET + S.round); }
+  function roundCount(m) { return E.round(m, 1).count; }
 
   /* ── The high roller: an original little character who starts broke and gets better dressed at every rank,
         standing on a coin stack that grows with the bank ── */
@@ -411,33 +415,45 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     return s + '</svg>';
   }
 
+  /* ── The money bag in the corner of the play screen: it starts empty and fills with gold every time you score ── */
+  function sackSVG() {
+    var body = 'M43 34 C17 52 8 86 17 106 C26 126 94 126 103 106 C112 86 103 52 77 34 Z';
+    var g = '<text x="60" y="94" text-anchor="middle" font-family="Unbounded,Arial Black,sans-serif" font-weight="900" font-size="36" ';
+    return '<svg viewBox="0 0 120 126" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sack-clip"><path d="' + body + '"/></clipPath></defs>'
+      + '<path d="M45 30 C36 16 48 6 57 15 L60 19 L63 15 C72 6 84 16 75 30 Z" fill="#8D7430"/>'
+      + '<path d="' + body + '" fill="#23222C"/>' + g + 'fill="#C7981D" opacity=".45">G</text>'
+      + '<g clip-path="url(#sack-clip)"><g class="lvl"><rect x="0" y="122" width="120" height="100" fill="#FFC83D"/>'
+      + '<path d="M0 123 q10 -10 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 v4 h-120 Z" fill="#FFE07A"/></g></g>'
+      + g + 'fill="#09090C" opacity=".5">G</text>'
+      + '<path d="' + body + '" fill="none" stroke="#C7981D" stroke-width="4"/><rect x="40" y="27" width="40" height="10" rx="5" fill="#C7981D"/></svg>';
+  }
+
   /* ── Home ── */
   function renderHome() {
     document.body.dataset.mode = S.mode; renderRoomBar();
     ['r', 'c'].forEach(function (m) { $('mode-' + m).setAttribute('aria-checked', String(S.mode === m)); });
+    if (S.round > roundCount(S.mode)) S.round = roundCount(S.mode);
     var info = E.round(S.mode, S.round);
     $('round-num').textContent = pad(S.round);
+    $('round-next').disabled = S.round >= info.count;
     $('start-num').textContent = S.round;
     $('round-prev').disabled = S.round <= 1;
-    $('round-note').textContent = info.repeat
-      ? 'All ' + info.count + ' ' + MODE_NAME[S.mode] + ' rounds used. Questions repeat from here.'
-      : info.count + ' ' + MODE_NAME[S.mode] + ' rounds, no repeated questions';
+    $('round-note').textContent = 'Round ' + S.round + ' of ' + info.count + ' \u00b7 no topic ever repeats';
     var p = S.played[roundKey()];
     $('played').hidden = p == null;
-    if (p != null) $('played').textContent = 'You already played this one and banked ' + p + '.';
+    if (p != null) $('played').textContent = 'You already played this one and scored ' + p + '.';
   }
   function setMode(m) { S.mode = m; save(); renderHome(); }
-  function setRound(n) { S.round = Math.max(1, Math.min(999, n)); save(); renderHome(); }
+  function setRound(n) { S.round = Math.max(1, Math.min(roundCount(S.mode), n)); save(); renderHome(); }
 
   /* ── Play ── */
   function focusAnswer() { try { $('answer').focus({ preventScroll: true }); } catch (e) { $('answer').focus(); } }
   function renderHud(pump) {
-    var st = G.rank(game.total), bag = $('bag');
+    var st = G.rank(game.total), bag = $('bag'), full = Math.min(1, game.total / G.MAX);
     $('bank').textContent = game.total;
-    $('money').textContent = G.fmtMoney(G.money(game.total));
     $('rank-name').textContent = G.RANKS[st].name;
     if (bag.dataset.st !== String(st)) { bag.innerHTML = bagSVG(st); bag.dataset.st = String(st); }
-    bag.style.width = Math.round(30 + 22 * Math.min(1, game.total / G.MAX)) + 'px';
+    bag.style.width = Math.round(30 + 22 * full) + 'px';
     if (pump) { bag.classList.remove('pump'); void bag.offsetWidth; bag.classList.add('pump'); }
     var pips = $('pips'); pips.textContent = '';
     for (var i = 0; i < game.prompts.length; i++) {
@@ -519,8 +535,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     what.appendChild(document.createTextNode(res.status === 'timeout' ? 'No answer' : entry.display + (entry.val ? ' · ' + entry.val : '')));
     box.appendChild(what);
     if (entry.best) box.appendChild(el('p', 'best', entry.best));
-    var quip = el('p', 'quip', G.quip(p.m, pts, res.status === 'timeout') + ' Bank: ');
-    quip.appendChild(el('span', '', G.fmtMoney(G.money(game.total)))); box.appendChild(quip);
+    var quip = el('p', 'quip', G.quip(p.m, pts, res.status === 'timeout') + ' Total: ');
+    quip.appendChild(el('span', '', game.total + ' pts')); box.appendChild(quip);
     $('feedback').textContent = ''; $('feedback').appendChild(box);
     $('answer').value = '';
     $('lock').textContent = game.i === game.prompts.length - 1 ? 'RESULTS' : 'NEXT';
@@ -559,7 +575,6 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     $('res-kicker').textContent = MODE_NAME[S.mode] + ' \u00b7 Round ' + S.round;
     $('res-rank').textContent = G.RANKS[r].name; $('res-rank').dataset.top = top ? '1' : '0';
     $('res-total').textContent = total;
-    $('res-money').textContent = G.fmtMoney(G.money(total));
     $('res-bag').innerHTML = bagSVG(r);
     var tower = $('tower'); tower.textContent = '';
     for (var i = G.RANKS.length - 1; i >= 0; i--) {
@@ -583,7 +598,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
       li.appendChild(d); list.appendChild(li);
     });
     $('copy-fallback').hidden = true; $('copy').textContent = 'Copy my result';
-    renderLive();
+    nextLabel(); renderLive();
   }
   function shareText() {
     var squares = game.log.map(function (e) {
@@ -591,7 +606,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
       if (S.mode === 'c') return p >= 100 ? '\ud83c\udfaf' : p >= 90 ? '\ud83d\udfe9' : p >= 70 ? '\ud83d\udfe8' : p >= 40 ? '\ud83d\udfe7' : p > 0 ? '\ud83d\udfe5' : '\u2b1b';
       return p >= 100 ? '\ud83d\udfea' : p >= 85 ? '\ud83d\udfe9' : p >= 60 ? '\ud83d\udfe8' : p >= 30 ? '\ud83d\udfe7' : p > 0 ? '\ud83d\udfe5' : '\u2b1b';
     }).join('');
-    return 'GILLION \u00b7 ' + MODE_NAME[S.mode] + ' \u00b7 Round ' + S.round + '\n' + game.total + '/800 \u00b7 ' + G.fmtMoney(G.money(game.total)) + ' \u00b7 ' + G.RANKS[G.rank(game.total)].name.toUpperCase() + '\n' + squares;
+    return 'GILLION \u00b7 ' + MODE_NAME[S.mode] + ' \u00b7 Round ' + S.round + '\n' + game.total + '/800 \u00b7 ' + G.RANKS[G.rank(game.total)].name.toUpperCase() + '\n' + squares;
   }
   function copyResult() {
     if (!game) return;
@@ -675,7 +690,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
           if (root !== base()) return;
           try {
             var m = JSON.parse(payload.toString());
-            if (topic === root + 'round') applyRound(m); else if (topic.indexOf(root + 'p/') === 0) applyState(m);
+            if (topic === root + 'round2') applyRound(m); else if (topic.indexOf(root + 'p/') === 0) applyState(m);
             redraw();
           } catch (e) {}
         });
@@ -705,18 +720,22 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function nextTarget() {
     var a = ROOM.on ? ROOM.announce : null;
     if (a && (a.m !== S.mode || a.r > S.round)) return { m: a.m, r: a.r, join: true };
-    return { m: S.mode, r: S.round + 1, join: false };
+    if (S.round < roundCount(S.mode)) return { m: S.mode, r: S.round + 1, join: false };
+    var o = S.mode === 'r' ? 'c' : 'r';                                  // out of rounds in this mode: offer the other mode's first unplayed round
+    for (var n = 1; n <= roundCount(o); n++) if (S.played[o + '-' + (SET + n)] == null) return { m: o, r: n, join: false, hop: true };
+    return { m: S.mode, r: S.round, join: false, end: true };
   }
   function nextLabel() {
     var t = nextTarget();
-    $('next-round').textContent = t.join ? 'JOIN ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : 'NEXT ROUND';
+    $('next-round').textContent = t.join ? 'JOIN ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : t.end ? 'EVERY ROUND PLAYED' : t.hop ? 'ON TO ' + MODE_NAME[t.m].toUpperCase() + ' ROUND ' + t.r : 'NEXT ROUND';
   }
   function goNext() {
     var t = nextTarget();
     game = null; stash(); S.mode = t.m; setRound(t.r);
+    if (t.end) { show('home'); return; }
     if (ROOM.on && !(ROOM.announce && ROOM.announce.m === S.mode && ROOM.announce.r === S.round)) {
       var msg = { g: 1, m: S.mode, r: S.round, ts: Date.now(), id: ROOM.id };
-      applyRound(msg); publish('round', msg);
+      applyRound(msg); publish('round2', msg);
     }
     show('home');
   }
@@ -736,7 +755,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     var wait = all.filter(function (p) { return !p.s[k]; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
     var br = $('board-round'); br.textContent = '';
     done.forEach(function (p, i) {
-      var b = el('b', '', String(p.s[k].p)); b.appendChild(el('small', '', G.fmtMoney(G.money(p.s[k].p))));
+      var b = el('b', '', String(p.s[k].p)); b.appendChild(el('small', '', G.RANKS[G.rank(p.s[k].p)].name));
       br.appendChild(boardRow(String(i + 1), p, b, (i === 0 && done.length > 1 ? 'lead ' : '') + (p.id === ROOM.id ? 'me' : '')));
     });
     wait.forEach(function (p) { br.appendChild(boardRow('\u2013', p, el('b', '', 'STILL PLAYING'), 'wait')); });
@@ -789,16 +808,16 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
       return;
     }
     $('standings').className = 'standings';
-    $('sc-context').textContent = 'Entering bankrolls for ' + MODE_NAME[S.mode] + ' \u00b7 Round ' + S.round + '.';
+    $('sc-context').textContent = 'Entering scores for ' + MODE_NAME[S.mode] + ' \u00b7 Round ' + S.round + '.';
     var list = $('standings'); list.textContent = '';
-    if (!S.players.length) { list.appendChild(el('li', 'empty', 'Add everyone who is playing. After each round, type in their bankroll and the totals keep running.')); return; }
+    if (!S.players.length) { list.appendChild(el('li', 'empty', 'Add everyone who is playing. After each round, type in their score and the totals keep running.')); return; }
     var order = S.players.slice().sort(function (a, b) { return totalOf(b) - totalOf(a); });
     order.forEach(function (p, i) {
       var li = el('li', 'row' + (i === 0 && totalOf(p) > 0 ? ' lead' : ''));
       li.appendChild(el('span', 'pos', String(i + 1)));
       li.appendChild(el('span', 'pname', p.n));
       var inp = el('input'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = '0'; inp.max = '800';
-      inp.id = 'score-' + S.players.indexOf(p); inp.placeholder = '0'; inp.setAttribute('aria-label', p.n + ', bankroll this round');
+      inp.id = 'score-' + S.players.indexOf(p); inp.placeholder = '0'; inp.setAttribute('aria-label', p.n + ', score this round');
       var cur = p.s[roundKey()]; inp.value = cur == null ? '' : cur;
       var tot = el('b', 'ptotal', String(totalOf(p)));
       inp.addEventListener('input', function () {
