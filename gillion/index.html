@@ -107,7 +107,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   <header class="brand">
     <p class="kicker">Party trivia · 8 questions · 4 minutes</p>
     <h1 class="wordmark" aria-label="Gillion"><span class="gil">GIL</span>LION</h1>
-    <div class="tagrow"><p class="tag">Same questions on every phone. Most points wins.</p><div class="mascot" id="mascot" aria-hidden="true"></div></div>
+    <div class="tagrow"><p class="tag">Same questions on every phone. Most points wins.</p><div class="mascot" id="mascot" aria-hidden="true" hidden></div></div>
+    <div id="home-scene" class="gscene gs-home" aria-hidden="true"></div>
   </header>
   <div class="roombar" id="roombar" hidden>
     <span><b id="room-code">ROOM</b><small id="room-meta">connecting</small></span>
@@ -170,7 +171,8 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 .gscene{position:relative;height:var(--scene-h,150px);min-height:72px;max-height:210px;margin:0 0 10px;border-radius:16px;overflow:hidden;background:var(--s1,#0B0B12);border:1.5px solid var(--line);isolation:isolate;contain:layout paint;--s1:#0B0B12;--s2:#17151F;--far:#1C1A27;--win:#34314A;--prop:#2A2838;--road:#121118;--lane:#3A384A}
 .gscene.off{display:none}
 .gscene.gs-res{height:150px;margin:0 0 18px}
-.gscene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gscene svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.gscene.gs-home{height:118px;margin:16px 0 2px}
 .gscene .s1{stop-color:var(--s1);transition:stop-color .9s}.gscene .s2{stop-color:var(--s2);transition:stop-color .9s}
 .gscene .far{fill:var(--far);transition:fill .9s}.gscene .win{fill:var(--win);opacity:.5;transition:fill .9s}
 .gscene .road{fill:var(--road);transition:fill .9s}.gscene .curb,.gscene .dash{fill:var(--lane);transition:fill .9s}
@@ -193,7 +195,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 .gs-tag{left:8px;font:900 9px/1 var(--display);letter-spacing:.03em;color:var(--gold)}
 .gs-next{right:8px;font:800 9px/1 var(--body);letter-spacing:.1em;color:#fff}
 .gs-ruler{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.1)}
-.gs-fill{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:var(--gold);transition:transform .8s cubic-bezier(.2,.9,.2,1)}
+.gs-fill{position:absolute;left:0;top:0;right:0;bottom:0;transform-origin:left;transform:scaleX(0);background:var(--gold);transition:transform .8s cubic-bezier(.2,.9,.2,1)}
 .gs-ruler b{position:absolute;top:-3px;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
 .gs-dot{position:absolute;top:-3px;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#fff;border:2.5px solid var(--ink);transition:left .8s cubic-bezier(.2,.9,.2,1)}
 .gs-bubble{position:absolute;padding:6px 9px;border-radius:11px 11px 11px 3px;background:#F4F1E9;color:#09090C;font:800 12px/1.2 var(--body);opacity:0;transform:translateY(6px) scale(.9);transform-origin:left bottom;transition:opacity .16s,transform .22s cubic-bezier(.2,1.5,.4,1);pointer-events:none;z-index:2}
@@ -358,9 +360,9 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
 </section>
 
 </main>
-<script src="data.js?v=9"></script>
-<script src="engine.js?v=9"></script>
-<script src="scene.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="engine.js?v=10"></script>
+<script src="scene.js?v=10"></script>
 <script>
 (function () {
   'use strict';
@@ -429,9 +431,24 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  var SCN = null, RSCN = null;
+  var SCN = null, RSCN = null, HSCN = null, demoT = 0;
+  // The home screen runs the whole rags-to-riches story on a loop.
+  function demo(on) {
+    clearTimeout(demoT);
+    if (!on) { if (HSCN) HSCN.stop(); return; }
+    if (!HSCN && window.GillionScene) { try { HSCN = window.GillionScene.create($('home-scene'), { ranks: G.RANKS, max: G.MAX, idle: 24, banner: false }); } catch (e) { HSCN = null; $('home-scene').classList.add('off'); } }
+    if (!HSCN) return;
+    var t = 0; HSCN.set(0); HSCN.start(); HSCN.layout();
+    (function step() {
+      demoT = setTimeout(function () {
+        if (t >= G.MAX) { t = 0; HSCN.set(0); return step(); }
+        var add = t >= 700 ? 100 : 80; t += add; HSCN.score(add, t); step();
+      }, t >= G.MAX ? 4200 : 1500);
+    })();
+  }
   function show(screen) {
     document.body.dataset.screen = screen; window.scrollTo(0, 0);
+    demo(screen === 'home');
     if (SCN) { if (screen === 'play') SCN.start(); else SCN.stop(); }
     if (RSCN) { if (screen === 'results') { RSCN.start(); RSCN.layout(); } else RSCN.stop(); }
     if (screen === 'play') fitScene();
@@ -628,6 +645,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     if (entry.best) box.appendChild(el('p', 'best', entry.best));
     $('feedback').textContent = ''; $('reveal-slot').textContent = ''; $('reveal-slot').appendChild(box);
     var line = G.quip(p.m, pts, res.status === 'timeout');
+    try { if (navigator.vibrate) navigator.vibrate(pts >= 100 ? [16, 40, 16] : pts > 0 ? 12 : 0); } catch (e) {}
     if (SCN && !$('scene').classList.contains('off')) SCN.score(pts, game.total, { say: line }); else box.appendChild(el('p', 'quip', line));
     $('answer').value = '';
     $('lock').textContent = game.i === game.prompts.length - 1 ? 'RESULTS' : 'NEXT';
@@ -990,6 +1008,7 @@ body[data-screen="lobby"] #lobby,body[data-screen="home"] #home,body[data-screen
     }
     if (tryResume()) return;
     if (RELAY && !ROOM.on && (!ROOM.solo || /^#(room-)?[A-Za-z]{4}$/.test(location.hash || ''))) openLobby('');
+    if (document.body.dataset.screen === 'home') demo(true);
   }
   var hot = window.claude && window.claude.hot;
   try { if (hot && hot.snapshot) hot.snapshot(function () { return { mode: S.mode, round: S.round }; }); } catch (e) {}

@@ -317,6 +317,7 @@
       bubble.style.maxWidth = Math.max(110, Math.round(w - (AX + (hd[0] + 15) * k) * sc - 8)) + 'px';
     }
     function promote(k) {
+      if (opts.banner === false) return confetti(k >= 5 ? [COIN, GOLD, WHITE] : [HOT, ICE, GOLD, WHITE, VIO]);
       banner.textContent = ''; html('small', '', banner, k >= 5 ? 'Jackpot' : 'New ride'); html('b', '', banner, (ranks[k] || {}).name || '');
       banner.dataset.rank = k; banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
       confetti(k >= 5 ? [COIN, GOLD, WHITE] : [HOT, ICE, GOLD, WHITE, VIO]);
